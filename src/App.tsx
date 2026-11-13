@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Pencil, Trash2, Plus, X, Check, CalendarDays, Settings } from 'lucide-react';
+import { Pencil, Trash2, Plus, X, Check, CalendarDays, Settings, RefreshCw } from 'lucide-react';
 import {
   fetchFacilities,
   createFacility,
@@ -100,40 +100,48 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 p-6 md:p-10 text-slate-100">
-      <div className="mx-auto max-w-6xl space-y-8">
-        <header className="flex flex-col justify-between gap-4 border-b border-slate-800 pb-5 md:flex-row md:items-center">
+    <div className="min-h-screen bg-[#F5F5F7] text-[#1D1D1F] p-4 sm:p-6 md:p-10 font-sans">
+      <div className="mx-auto max-w-6xl space-y-7">
+        {/* Apple Style Header */}
+        <header className="flex flex-col justify-between gap-5 border-b border-black/[0.06] pb-6 md:flex-row md:items-center">
           <div>
-            <h1 className="text-3xl font-bold tracking-tight text-white">
-              Campus Sports Booking – USV
+            <div className="flex items-center gap-2">
+              <span className="inline-flex items-center rounded-full bg-black/[0.04] px-2.5 py-0.5 text-[11px] font-semibold text-[#6E6E73] border border-black/[0.04]">
+                USV Suceava
+              </span>
+              <span className="text-xs text-[#86868B]">• Serviciu Campus</span>
+            </div>
+            <h1 className="mt-1 text-2xl sm:text-3xl font-semibold tracking-tight text-[#1D1D1F]">
+              Campus Sports Booking
             </h1>
-            <p className="mt-1 text-sm text-slate-400">
-              Platformă rezervări baze sportive universitare
+            <p className="mt-0.5 text-xs sm:text-sm text-[#86868B]">
+              Platformă universitară pentru gestiunea și rezervarea bazelor sportive
             </p>
           </div>
 
-          <nav className="flex gap-2 rounded-lg border border-slate-800 bg-slate-900 p-1">
+          {/* Segmented Control Navigation */}
+          <nav className="inline-flex rounded-xl bg-[#E5E5EA]/70 p-1 border border-black/[0.04]">
             <button
               type="button"
               onClick={() => setActiveTab('GRID')}
-              className={`inline-flex items-center gap-2 rounded-md px-4 py-2 text-xs font-medium transition ${
+              className={`inline-flex items-center gap-2 rounded-[9px] px-4 py-2 text-xs font-medium transition-all ${
                 activeTab === 'GRID'
-                  ? 'bg-blue-600 text-white shadow'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'bg-white text-[#1D1D1F] shadow-[0_1px_3px_rgba(0,0,0,0.08),0_1px_2px_rgba(0,0,0,0.04)] font-semibold'
+                  : 'text-[#6E6E73] hover:text-[#1D1D1F]'
               }`}
             >
-              <CalendarDays className="h-4 w-4" /> Calendar Săptămânal
+              <CalendarDays className="h-3.5 w-3.5" /> Calendar Săptămânal
             </button>
             <button
               type="button"
               onClick={() => setActiveTab('ADMIN')}
-              className={`inline-flex items-center gap-2 rounded-md px-4 py-2 text-xs font-medium transition ${
+              className={`inline-flex items-center gap-2 rounded-[9px] px-4 py-2 text-xs font-medium transition-all ${
                 activeTab === 'ADMIN'
-                  ? 'bg-blue-600 text-white shadow'
-                  : 'text-slate-400 hover:text-white'
+                  ? 'bg-white text-[#1D1D1F] shadow-[0_1px_3px_rgba(0,0,0,0.08),0_1px_2px_rgba(0,0,0,0.04)] font-semibold'
+                  : 'text-[#6E6E73] hover:text-[#1D1D1F]'
               }`}
             >
-              <Settings className="h-4 w-4" /> Administrare Facilități
+              <Settings className="h-3.5 w-3.5" /> Administrare Facilități
             </button>
           </nav>
         </header>
@@ -141,58 +149,74 @@ export default function App() {
         {activeTab === 'GRID' ? (
           <WeeklyGrid facilities={facilities} />
         ) : (
-          <>
+          <div className="space-y-6">
             {/* Formular Create / Update */}
-            <section className="rounded-xl border border-slate-800 bg-slate-900/70 p-6 shadow-lg">
-              <div className="mb-4 flex items-center justify-between">
-                <h2 className="text-lg font-semibold text-white">
-                  {editingId ? 'Editează Facilitate' : 'Adaugă Facilitate Nouă'}
-                </h2>
+            <section className="rounded-2xl border border-black/[0.06] bg-white p-6 md:p-8 shadow-[0_2px_12px_rgba(0,0,0,0.03)]">
+              <div className="mb-5 flex items-center justify-between pb-4 border-b border-black/[0.04]">
+                <div>
+                  <h2 className="text-base font-semibold tracking-tight text-[#1D1D1F]">
+                    {editingId ? 'Editare Facilitate' : 'Adăugare Facilitate Nouă'}
+                  </h2>
+                  <p className="text-xs text-[#86868B] mt-0.5">
+                    {editingId
+                      ? 'Modifică parametrii facilității selectate din catalog.'
+                      : 'Introdu detaliile specifice bazei sportive pentru orar și capacitate.'}
+                  </p>
+                </div>
                 {editingId && (
                   <button
                     type="button"
                     onClick={resetForm}
-                    className="flex items-center gap-1 text-xs text-slate-400 hover:text-white"
+                    className="inline-flex items-center gap-1 rounded-lg border border-black/[0.06] bg-[#F5F5F7] px-3 py-1.5 text-xs font-medium text-[#6E6E73] hover:bg-[#E5E5EA] hover:text-[#1D1D1F] transition"
                   >
-                    <X className="h-4 w-4" /> Anulează editarea
+                    <X className="h-3.5 w-3.5" /> Anulează
                   </button>
                 )}
               </div>
 
               <form
                 onSubmit={handleSubmit}
-                className="grid grid-cols-1 items-end gap-4 md:grid-cols-4"
+                className="grid grid-cols-1 items-end gap-5 md:grid-cols-4"
               >
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-300">
+                  <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#86868B]">
                     Denumire Facilitate
                   </label>
                   <input
                     type="text"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
-                    placeholder="ex: Teren Sintetic Fotbal"
-                    className="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-white focus:border-blue-500 focus:outline-none"
+                    placeholder="ex: Teren Sintetic Mini-Fotbal"
+                    className="w-full rounded-xl border border-black/[0.08] bg-[#F5F5F7] px-3.5 py-2.5 text-sm text-[#1D1D1F] placeholder:text-[#86868B] transition focus:bg-white focus:border-[#0071E3] focus:ring-4 focus:ring-[#0071E3]/10 focus:outline-none"
                     required
                   />
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-300">Tip</label>
-                  <select
-                    value={type}
-                    onChange={(e) => setType(e.target.value as FacilityType)}
-                    className="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-white focus:border-blue-500 focus:outline-none"
-                  >
-                    <option value="FOOTBALL">FOOTBALL (Fotbal)</option>
-                    <option value="TENNIS">TENNIS (Tenis)</option>
-                    <option value="POOL">POOL (Bazin Înot)</option>
-                    <option value="FITNESS">FITNESS (Sală Forță)</option>
-                  </select>
+                  <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#86868B]">
+                    Tip Facilitate
+                  </label>
+                  <div className="relative">
+                    <select
+                      value={type}
+                      onChange={(e) => setType(e.target.value as FacilityType)}
+                      className="w-full appearance-none rounded-xl border border-black/[0.08] bg-[#F5F5F7] pl-3.5 pr-9 py-2.5 text-sm text-[#1D1D1F] transition hover:bg-[#EBEBED] focus:bg-white focus:border-[#0071E3] focus:ring-4 focus:ring-[#0071E3]/10 focus:outline-none cursor-pointer"
+                    >
+                      <option value="FOOTBALL">Teren Fotbal</option>
+                      <option value="TENNIS">Teren Tenis</option>
+                      <option value="POOL">Bazin Înot</option>
+                      <option value="FITNESS">Sală Fitness</option>
+                    </select>
+                    <div className="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3 text-[#86868B]">
+                      <svg className="h-4 w-4 fill-current" viewBox="0 0 20 20">
+                        <path d="M5.293 7.293a1 1 0 011.414 0L10 10.586l3.293-3.293a1 1 0 111.414 1.414l-4 4a1 1 0 01-1.414 0l-4-4a1 1 0 010-1.414z" />
+                      </svg>
+                    </div>
+                  </div>
                 </div>
 
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-slate-300">
+                  <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-[#86868B]">
                     Capacitate Max / Slot
                   </label>
                   <input
@@ -200,35 +224,35 @@ export default function App() {
                     min={1}
                     value={maxCapacity}
                     onChange={(e) => setMaxCapacity(Number(e.target.value))}
-                    className="w-full rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-sm text-white focus:border-blue-500 focus:outline-none"
+                    className="w-full rounded-xl border border-black/[0.08] bg-[#F5F5F7] px-3.5 py-2.5 text-sm text-[#1D1D1F] transition focus:bg-white focus:border-[#0071E3] focus:ring-4 focus:ring-[#0071E3]/10 focus:outline-none"
                   />
                 </div>
 
-                <div className="flex items-center gap-2 pb-2.5">
+                <div className="flex items-center gap-2.5 pb-2">
                   <input
                     type="checkbox"
                     id="isExclusive"
                     checked={isExclusive}
                     onChange={(e) => setIsExclusive(e.target.checked)}
-                    className="h-4 w-4 rounded border-slate-700 bg-slate-800 text-blue-600"
+                    className="h-4 w-4 rounded-md border-black/[0.15] text-[#0071E3] focus:ring-[#0071E3]/20"
                   />
-                  <label htmlFor="isExclusive" className="cursor-pointer text-sm text-slate-300">
+                  <label htmlFor="isExclusive" className="cursor-pointer text-sm font-medium text-[#1D1D1F] select-none">
                     Alocare Exclusivă
                   </label>
                 </div>
 
-                <div className="md:col-span-4">
+                <div className="md:col-span-4 pt-2">
                   <button
                     type="submit"
-                    className="inline-flex items-center gap-2 rounded-lg bg-blue-600 px-5 py-2.5 text-sm font-medium text-white transition hover:bg-blue-500"
+                    className="inline-flex items-center gap-2 rounded-xl bg-[#0071E3] px-5 py-2.5 text-sm font-medium text-white shadow-sm transition hover:bg-[#0077ED] active:scale-[0.99]"
                   >
                     {editingId ? (
                       <>
-                        <Check className="h-4 w-4" /> Actualizează Facilitatea
+                        <Check className="h-4 w-4" /> Salvează Modificările
                       </>
                     ) : (
                       <>
-                        <Plus className="h-4 w-4" /> Adaugă Facilitatea
+                        <Plus className="h-4 w-4" /> Adaugă Facilitate
                       </>
                     )}
                   </button>
@@ -237,71 +261,76 @@ export default function App() {
             </section>
 
             {/* Tabel Read / Actions */}
-            <section className="overflow-hidden rounded-xl border border-slate-800 bg-slate-900/70 shadow-lg">
-              <div className="flex items-center justify-between border-b border-slate-800 px-6 py-4">
-                <h2 className="text-lg font-semibold text-white">Catalog Baze Sportive</h2>
+            <section className="overflow-hidden rounded-2xl border border-black/[0.06] bg-white shadow-[0_2px_12px_rgba(0,0,0,0.03)]">
+              <div className="flex items-center justify-between border-b border-black/[0.06] px-6 py-4 bg-white">
+                <div>
+                  <h2 className="text-base font-semibold tracking-tight text-[#1D1D1F]">Catalog Baze Sportive</h2>
+                  <p className="text-xs text-[#86868B]">{facilities.length} facilități configurate</p>
+                </div>
                 <button
                   type="button"
                   onClick={loadData}
-                  className="text-xs font-medium text-blue-400 hover:text-blue-300"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-black/[0.06] bg-[#F5F5F7] px-3.5 py-1.5 text-xs font-medium text-[#48484A] transition hover:bg-[#E5E5EA] hover:text-[#1D1D1F]"
                 >
-                  Reîncarcă lista
+                  <RefreshCw className="h-3.5 w-3.5" /> Reîmprospătează
                 </button>
               </div>
 
               {loading ? (
-                <div className="p-8 text-center text-sm text-slate-400">
-                  Se încarcă facilitățile...
+                <div className="p-12 text-center text-sm text-[#86868B]">
+                  Se încarcă catalogul bazelor sportive...
                 </div>
               ) : facilities.length === 0 ? (
-                <div className="p-8 text-center text-sm text-slate-400">
-                  Nu există facilități în baza de date.
+                <div className="p-12 text-center text-sm text-[#86868B]">
+                  Nu există facilități înregistrate în baza de date.
                 </div>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full border-collapse text-left text-sm">
                     <thead>
-                      <tr className="border-b border-slate-800 bg-slate-900 text-xs uppercase text-slate-400">
-                        <th className="px-6 py-3">Denumire</th>
-                        <th className="px-6 py-3">Categorie</th>
-                        <th className="px-6 py-3">Capacitate</th>
-                        <th className="px-6 py-3">Regim</th>
-                        <th className="px-6 py-3 text-right">Acțiuni</th>
+                      <tr className="border-b border-black/[0.06] bg-[#FAFAFC] text-[11px] font-semibold uppercase tracking-wider text-[#86868B]">
+                        <th className="px-6 py-3.5">Denumire</th>
+                        <th className="px-6 py-3.5">Categorie</th>
+                        <th className="px-6 py-3.5">Capacitate</th>
+                        <th className="px-6 py-3.5">Regim</th>
+                        <th className="px-6 py-3.5 text-right">Acțiuni</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-800">
+                    <tbody className="divide-y divide-black/[0.04]">
                       {facilities.map((facility) => (
-                        <tr key={facility.id} className="transition hover:bg-slate-800/50">
-                          <td className="px-6 py-4 font-medium text-white">{facility.name}</td>
+                        <tr key={facility.id} className="transition-colors hover:bg-[#FAFAFC]/80">
+                          <td className="px-6 py-4 font-semibold text-[#1D1D1F]">{facility.name}</td>
                           <td className="px-6 py-4">
-                            <span className="rounded-full border border-blue-500/20 bg-blue-500/10 px-2.5 py-1 text-xs font-medium text-blue-400">
+                            <span className="inline-flex items-center rounded-full bg-[#0071E3]/10 px-2.5 py-0.5 text-xs font-medium text-[#0071E3]">
                               {facility.type}
                             </span>
                           </td>
-                          <td className="px-6 py-4 text-slate-300">{facility.maxCapacity} pers.</td>
+                          <td className="px-6 py-4 text-xs font-medium text-[#48484A]">
+                            {facility.maxCapacity} {facility.maxCapacity === 1 ? 'persoană' : 'persoane'}
+                          </td>
                           <td className="px-6 py-4">
                             {facility.isExclusive ? (
-                              <span className="rounded border border-amber-500/20 bg-amber-500/10 px-2 py-0.5 text-xs text-amber-400">
-                                Exclusiv
+                              <span className="inline-flex items-center rounded-full bg-[#FF9500]/10 px-2.5 py-0.5 text-xs font-medium text-[#B25E00]">
+                                Exclusiv (grup/teren)
                               </span>
                             ) : (
-                              <span className="rounded border border-emerald-500/20 bg-emerald-500/10 px-2 py-0.5 text-xs text-emerald-400">
-                                Concurent
+                              <span className="inline-flex items-center rounded-full bg-[#34C759]/10 px-2.5 py-0.5 text-xs font-medium text-[#1B8738]">
+                                Concurent (individual)
                               </span>
                             )}
                           </td>
-                          <td className="space-x-2 px-6 py-4 text-right">
+                          <td className="space-x-1.5 px-6 py-4 text-right">
                             <button
                               type="button"
                               onClick={() => handleEditClick(facility)}
-                              className="inline-flex items-center gap-1 rounded border border-slate-700 px-2.5 py-1 text-xs text-slate-300 hover:bg-slate-800 hover:text-white"
+                              className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-[#0071E3] hover:bg-[#0071E3]/10 transition"
                             >
                               <Pencil className="h-3.5 w-3.5" /> Editează
                             </button>
                             <button
                               type="button"
                               onClick={() => handleDelete(facility.id)}
-                              className="inline-flex items-center gap-1 rounded border border-red-500/30 px-2.5 py-1 text-xs text-red-400 hover:bg-red-500/10"
+                              className="inline-flex items-center gap-1 rounded-lg px-2.5 py-1.5 text-xs font-medium text-[#FF3B30] hover:bg-[#FF3B30]/10 transition"
                             >
                               <Trash2 className="h-3.5 w-3.5" /> Șterge
                             </button>
@@ -313,7 +342,7 @@ export default function App() {
                 </div>
               )}
             </section>
-          </>
+          </div>
         )}
       </div>
     </div>
