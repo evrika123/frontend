@@ -8,3 +8,4 @@ export interface Facility {
   isExclusive: boolean;
   createdAt: string;
 }
+
