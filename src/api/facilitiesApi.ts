@@ -15,6 +15,14 @@ export const createFacility = async (
   return response.data;
 };
 
+export const updateFacility = async (
+  id: string,
+  data: Partial<Omit<Facility, 'id' | 'createdAt'>>
+): Promise<Facility> => {
+  const response = await axios.put(`${API_BASE}/${id}`, data);
+  return response.data;
+};
+
 export const deleteFacility = async (id: string): Promise<void> => {
   await axios.delete(`${API_BASE}/${id}`);
 };
