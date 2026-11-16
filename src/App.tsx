@@ -1,26 +1,63 @@
 import { useEffect, useState } from 'react';
-import { Pencil, Trash2, Plus, X, Check, CalendarDays, Settings, RefreshCw } from 'lucide-react';
+import { Pencil, Trash2, Plus, X, Check, CalendarDays, Settings, RefreshCw, ListChecks } from 'lucide-react';
 import {
   fetchFacilities,
   createFacility,
   updateFacility,
   deleteFacility,
 } from './api/facilitiesApi';
+import {
+  getAcademicBlocks,
+  getBookings,
+  getPenalties,
+  getWaitlistEntries,
+} from './api/bookingClient';
+import { MyBookingsPanel } from './components/MyBookingsPanel';
 import { WeeklyGrid } from './components/WeeklyGrid';
+import type {
+  AcademicBlockRecord,
+  BookingRecord,
+  PenaltyRecord,
+  UserSession,
+  WaitlistRecord,
+} from './types/booking';
 import type { Facility, FacilityType } from './types/facility';
 
-type ActiveTab = 'GRID' | 'ADMIN';
+type ActiveTab = 'GRID' | 'BOOKINGS' | 'ADMIN';
+
+const CURRENT_USER: UserSession = {
+  id: 'demo-student',
+  fullName: 'Student Demo',
+  role: 'STUDENT',
+};
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('GRID');
   const [facilities, setFacilities] = useState<Facility[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [bookings, setBookings] = useState<BookingRecord[]>([]);
+  const [waitlist, setWaitlist] = useState<WaitlistRecord[]>([]);
+  const [penalties, setPenalties] = useState<PenaltyRecord[]>([]);
+  const [academicBlocks, setAcademicBlocks] = useState<AcademicBlockRecord[]>([]);
 
   const [name, setName] = useState<string>('');
   const [type, setType] = useState<FacilityType>('FOOTBALL');
   const [maxCapacity, setMaxCapacity] = useState<number>(1);
   const [isExclusive, setIsExclusive] = useState<boolean>(true);
+
+  const refreshBookingData = async () => {
+    const [bookingData, waitlistData, penaltyData, blockData] = await Promise.all([
+      getBookings(),
+      getWaitlistEntries(),
+      getPenalties(),
+      getAcademicBlocks(),
+    ]);
+    setBookings(bookingData);
+    setWaitlist(waitlistData);
+    setPenalties(penaltyData);
+    setAcademicBlocks(blockData);
+  };
 
   const loadData = async () => {
     try {
@@ -33,6 +70,27 @@ export default function App() {
       setLoading(false);
     }
   };
+
+  useEffect(() => {
+    let ignore = false;
+    Promise.all([getBookings(), getWaitlistEntries(), getPenalties(), getAcademicBlocks()])
+      .then(([bookingData, waitlistData, penaltyData, blockData]) => {
+        if (ignore) return;
+        setBookings(bookingData);
+        setWaitlist(waitlistData);
+        setPenalties(penaltyData);
+        setAcademicBlocks(blockData);
+      })
+      .catch((error: unknown) => {
+        if (!ignore) {
+          alert(error instanceof Error ? error.message : 'Eroare la încărcarea rezervărilor.');
+        }
+      });
+
+    return () => {
+      ignore = true;
+    };
+  }, []);
 
   useEffect(() => {
     let ignore = false;
@@ -134,6 +192,17 @@ export default function App() {
             </button>
             <button
               type="button"
+              onClick={() => setActiveTab('BOOKINGS')}
+              className={`inline-flex items-center gap-2 rounded-[9px] px-4 py-2 text-xs font-medium transition-all ${
+                activeTab === 'BOOKINGS'
+                  ? 'bg-white text-[#1D1D1F] shadow-[0_1px_3px_rgba(0,0,0,0.08),0_1px_2px_rgba(0,0,0,0.04)] font-semibold'
+                  : 'text-[#6E6E73] hover:text-[#1D1D1F]'
+              }`}
+            >
+              <ListChecks className="h-3.5 w-3.5" /> Rezervările mele
+            </button>
+            <button
+              type="button"
               onClick={() => setActiveTab('ADMIN')}
               className={`inline-flex items-center gap-2 rounded-[9px] px-4 py-2 text-xs font-medium transition-all ${
                 activeTab === 'ADMIN'
@@ -147,7 +216,22 @@ export default function App() {
         </header>
 
         {activeTab === 'GRID' ? (
-          <WeeklyGrid facilities={facilities} />
+          <WeeklyGrid
+            facilities={facilities}
+            currentUser={CURRENT_USER}
+            bookings={bookings}
+            waitlist={waitlist}
+            academicBlocks={academicBlocks}
+            onDataChanged={refreshBookingData}
+          />
+        ) : activeTab === 'BOOKINGS' ? (
+          <MyBookingsPanel
+            currentUser={CURRENT_USER}
+            bookings={bookings}
+            waitlist={waitlist}
+            penalties={penalties}
+            onDataChanged={refreshBookingData}
+          />
         ) : (
           <div className="space-y-6">
             {/* Formular Create / Update */}
