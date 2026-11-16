@@ -1,7 +1,7 @@
-import { useState } from 'react';
-import { LogIn, LogOut, ShieldCheck, UserCheck } from 'lucide-react';
-import { DEMO_ACCOUNTS } from '../constants/schedule';
-import type { UserRole, UserSession } from '../types/booking';
+import { useEffect, useState } from 'react';
+import { LogIn, LogOut, ShieldCheck, UserCheck, Users } from 'lucide-react';
+import { fetchUsersFromDb, loginWithEmail } from '../api/authApi';
+import type { UserSession } from '../types/booking';
 import { Badge } from './ui/Badge';
 import { Card } from './ui/Card';
 
@@ -14,33 +14,69 @@ interface AuthBarProps {
 export const AuthBar = ({ currentUser, onLogin, onLogout }: AuthBarProps) => {
   const [email, setEmail] = useState('');
   const [error, setError] = useState<string | null>(null);
+  const [dbUsers, setDbUsers] = useState<UserSession[]>([]);
+  const [loadingUsers, setLoadingUsers] = useState(true);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  useEffect(() => {
+    let ignore = false;
+    fetchUsersFromDb()
+      .then((users) => {
+        if (!ignore) {
+          setDbUsers(users);
+        }
+      })
+      .catch(() => {
+        if (!ignore) {
+          setError('Nu s-au putut prelua utilizatorii din baza de date.');
+        }
+      })
+      .finally(() => {
+        if (!ignore) {
+          setLoadingUsers(false);
+        }
+      });
+
+    return () => {
+      ignore = true;
+    };
+  }, []);
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     const normalized = email.trim().toLowerCase();
 
     if (!normalized.endsWith('@student.usv.ro') && !normalized.endsWith('@usv.ro')) {
-      setError('Acces permis doar cu adresă @student.usv.ro sau @usv.ro.');
+      setError('Acces permis doar cu adresă instituțională @student.usv.ro sau @usv.ro.');
       return;
     }
 
-    const demoMatch = DEMO_ACCOUNTS.find((acc) => acc.email === normalized);
-    if (demoMatch) {
+    try {
       setError(null);
+      const session = await loginWithEmail(normalized);
       setEmail('');
-      onLogin(demoMatch);
-      return;
+      onLogin(session);
+    } catch (err: unknown) {
+      if (err && typeof err === 'object' && 'response' in err) {
+        const axiosErr = err as { response?: { data?: { error?: string } } };
+        setError(axiosErr.response?.data?.error || 'Eroare la autentificare.');
+      } else {
+        setError('Eroare la comunicarea cu serverul de autentificare.');
+      }
     }
+  };
 
-    const role: UserRole = normalized.endsWith('@student.usv.ro') ? 'STUDENT' : 'PROFESSOR';
-    const fullName = normalized
-      .split('@')[0]
-      .replace('.', ' ')
-      .replace(/\b\w/g, (c) => c.toUpperCase());
-
-    setError(null);
-    setEmail('');
-    onLogin({ id: `user-${normalized}`, email: normalized, fullName, role, token: `jwt-${Date.now()}` });
+  const handleSelectUser = async (user: UserSession) => {
+    if (user.email) {
+      try {
+        setError(null);
+        const session = await loginWithEmail(user.email);
+        onLogin(session);
+      } catch {
+        onLogin(user);
+      }
+    } else {
+      onLogin(user);
+    }
   };
 
   if (currentUser) {
@@ -56,23 +92,23 @@ export const AuthBar = ({ currentUser, onLogin, onLogout }: AuthBarProps) => {
                 <span className="text-sm font-semibold text-[#1D1D1F]">{currentUser.fullName}</span>
                 <Badge variant="info">{currentUser.role}</Badge>
               </div>
-              <p className="text-xs text-[#86868B]">{currentUser.email}</p>
+              <p className="text-xs text-[#86868B]">{currentUser.email || 'Autentificat din PostgreSQL'}</p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {DEMO_ACCOUNTS.map((acc) => (
+            {dbUsers.map((user) => (
               <button
-                key={acc.id}
+                key={user.id}
                 type="button"
-                onClick={() => onLogin(acc)}
+                onClick={() => handleSelectUser(user)}
                 className={`rounded-xl border px-3 py-1.5 text-xs font-medium transition ${
-                  currentUser.email === acc.email
+                  currentUser.id === user.id
                     ? 'border-[#0071E3] bg-[#0071E3]/10 text-[#0071E3]'
                     : 'border-black/[0.08] bg-[#F5F5F7] text-[#48484A] hover:bg-[#EBEBED] hover:text-[#1D1D1F]'
                 }`}
               >
-                {acc.role === 'STUDENT' ? acc.fullName.split(' ')[1] : acc.role}
+                {user.role === 'STUDENT' ? user.fullName.split(' ')[0] : user.role}
               </button>
             ))}
             <button
@@ -97,7 +133,7 @@ export const AuthBar = ({ currentUser, onLogin, onLogout }: AuthBarProps) => {
           </div>
           <div>
             <span className="text-sm font-semibold text-[#1D1D1F]">Autentificare Instituțională USV</span>
-            <p className="text-xs text-[#86868B]">Conectează-te cu adresa instituțională pentru a rezerva sloturi</p>
+            <p className="text-xs text-[#86868B]">Validare directă din baza de date PostgreSQL</p>
           </div>
         </div>
         <form onSubmit={handleSubmit} className="flex flex-wrap gap-2">
@@ -119,20 +155,27 @@ export const AuthBar = ({ currentUser, onLogin, onLogout }: AuthBarProps) => {
       </div>
 
       <div className="mt-3.5 flex flex-wrap items-center gap-2 border-t border-black/[0.06] pt-3">
-        <span className="text-xs text-[#86868B]">Comutare rapidă conturi demo:</span>
-        {DEMO_ACCOUNTS.map((acc) => (
-          <button
-            key={acc.id}
-            type="button"
-            onClick={() => onLogin(acc)}
-            className="rounded-xl border border-black/[0.06] bg-[#F5F5F7] px-3 py-1 text-xs font-medium text-[#48484A] transition hover:border-[#0071E3]/40 hover:bg-white hover:text-[#0071E3]"
-          >
-            {acc.fullName} ({acc.role})
-          </button>
-        ))}
+        <span className="inline-flex items-center gap-1 text-xs text-[#86868B]">
+          <Users className="h-3.5 w-3.5" /> Utilizatori din baza de date:
+        </span>
+        {loadingUsers ? (
+          <span className="text-xs text-[#86868B]">Se încarcă din PostgreSQL...</span>
+        ) : dbUsers.length === 0 ? (
+          <span className="text-xs text-[#86868B]">Niciun utilizator în baza de date</span>
+        ) : (
+          dbUsers.map((user) => (
+            <button
+              key={user.id}
+              type="button"
+              onClick={() => handleSelectUser(user)}
+              className="rounded-xl border border-black/[0.06] bg-[#F5F5F7] px-3 py-1 text-xs font-medium text-[#48484A] transition hover:border-[#0071E3]/40 hover:bg-white hover:text-[#0071E3]"
+            >
+              {user.fullName} ({user.role})
+            </button>
+          ))
+        )}
       </div>
       {error && <p className="mt-2 text-xs font-medium text-[#FF3B30]">{error}</p>}
     </Card>
   );
 };
-

@@ -15,7 +15,7 @@ import {
 import { MyBookingsPanel } from './components/MyBookingsPanel';
 import { WeeklyGrid } from './components/WeeklyGrid';
 import { AuthBar } from './components/AuthBar';
-import { DEMO_ACCOUNTS } from './constants/schedule';
+import { fetchUsersFromDb } from './api/authApi';
 import type {
   AcademicBlockRecord,
   BookingRecord,
@@ -28,7 +28,17 @@ import type { Facility, FacilityType } from './types/facility';
 type ActiveTab = 'GRID' | 'BOOKINGS' | 'ADMIN';
 
 export default function App() {
-  const [currentUser, setCurrentUser] = useState<UserSession | null>(DEMO_ACCOUNTS[0]);
+  const [currentUser, setCurrentUser] = useState<UserSession | null>(() => {
+    const saved = localStorage.getItem('csb_user_session');
+    if (saved) {
+      try {
+        return JSON.parse(saved) as UserSession;
+      } catch {
+        return null;
+      }
+    }
+    return null;
+  });
   const [activeTab, setActiveTab] = useState<ActiveTab>('GRID');
   const [facilities, setFacilities] = useState<Facility[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -105,10 +115,31 @@ export default function App() {
         }
       });
 
+    // Inițializare sesiune din baza de date dacă nu există salvată
+    if (!localStorage.getItem('csb_user_session')) {
+      fetchUsersFromDb()
+        .then((users) => {
+          if (!ignore && users.length > 0) {
+            setCurrentUser(users[0]);
+            localStorage.setItem('csb_user_session', JSON.stringify(users[0]));
+          }
+        })
+        .catch(() => {});
+    }
+
     return () => {
       ignore = true;
     };
   }, []);
+
+  const handleUserChange = (user: UserSession | null) => {
+    setCurrentUser(user);
+    if (user) {
+      localStorage.setItem('csb_user_session', JSON.stringify(user));
+    } else {
+      localStorage.removeItem('csb_user_session');
+    }
+  };
 
   const resetForm = () => {
     setEditingId(null);
@@ -215,8 +246,8 @@ export default function App() {
         {/* Bara de Autentificare și Comutare Roluri */}
         <AuthBar
           currentUser={currentUser}
-          onLogin={setCurrentUser}
-          onLogout={() => setCurrentUser(null)}
+          onLogin={handleUserChange}
+          onLogout={() => handleUserChange(null)}
         />
 
         {activeTab === 'GRID' ? (
