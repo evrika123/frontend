@@ -2,10 +2,10 @@ export type UserRole = 'STUDENT' | 'PROFESSOR' | 'ADMIN';
 
 export interface UserSession {
   id: string;
-  email: string;
   fullName: string;
   role: UserRole;
-  token: string;
+  email?: string;
+  token?: string;
 }
 
 export type BookingStatus = 'CONFIRMED' | 'CHECKED_IN' | 'NO_SHOW' | 'CANCELLED_STUDENT';
@@ -53,4 +53,3 @@ export interface AcademicBlockRecord {
   startDate: string;
   endDate: string;
 }
-

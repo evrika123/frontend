@@ -48,4 +48,3 @@ export const DEMO_ACCOUNTS: UserSession[] = [
     token: 'jwt-demo-admin',
   },
 ];
-
