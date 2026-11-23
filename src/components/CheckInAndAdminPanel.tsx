@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CalendarOff, CheckCircle2, KeyRound, Plus, TimerOff, Trash2 } from 'lucide-react';
 import {
   checkInWithPin,
@@ -6,7 +6,9 @@ import {
   deleteAcademicBlock,
   triggerNoShowPenalty,
 } from '../api/bookingClient';
-import { DAYS, HOURS } from '../constants/schedule';
+import { fetchFacilitySlots } from '../api/facilitiesApi';
+import { getApiErrorMessage } from '../api/client';
+import { DAYS, getDateForWeekday } from '../constants/schedule';
 import type { AcademicBlockRecord, BookingRecord, UserSession } from '../types/booking';
 import type { Facility } from '../types/facility';
 import { Card } from './ui/Card';
@@ -32,13 +34,39 @@ export const CheckInAndAdminPanel = ({
 
   const [facilityId, setFacilityId] = useState(facilities[0]?.id || '');
   const [dayIndex, setDayIndex] = useState(0);
-  const [hour, setHour] = useState('10:00');
-  const [courseName, setCourseName] = useState('Educație Fizică - FIESC Anul II');
-  const [startDate, setStartDate] = useState('2026-10-01');
-  const [endDate, setEndDate] = useState('2027-01-31');
+  const [hour, setHour] = useState('');
+  const [courseName, setCourseName] = useState('');
+  const [startDate, setStartDate] = useState('');
+  const [endDate, setEndDate] = useState('');
+  const [slotOptions, setSlotOptions] = useState<string[]>([]);
+  const [scheduleError, setScheduleError] = useState<string | null>(null);
+  const [operationError, setOperationError] = useState<string | null>(null);
 
   const activeFacilityId = facilityId || facilities[0]?.id || '';
   const pending = bookings.filter((b) => b.status === 'CONFIRMED');
+
+  useEffect(() => {
+    if (!activeFacilityId) return;
+
+    let ignore = false;
+    fetchFacilitySlots(activeFacilityId, getDateForWeekday(dayIndex))
+      .then((slots) => {
+        if (ignore) return;
+        const hours = slots.map((slot) => slot.startTime);
+        setSlotOptions(hours);
+        setHour((current) => (hours.includes(current) ? current : hours[0] || ''));
+        setScheduleError(null);
+      })
+      .catch((error: unknown) => {
+        if (!ignore) {
+          setScheduleError(getApiErrorMessage(error, 'Nu s-a putut prelua orarul facilității.'));
+        }
+      });
+
+    return () => {
+      ignore = true;
+    };
+  }, [activeFacilityId, dayIndex]);
 
   const handlePinVerify = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -53,23 +81,38 @@ export const CheckInAndAdminPanel = ({
   };
 
   const handleNoShow = async (id: string) => {
-    await triggerNoShowPenalty(id);
-    await onDataChanged();
+    try {
+      setOperationError(null);
+      await triggerNoShowPenalty(id);
+      await onDataChanged();
+    } catch (error) {
+      setOperationError(getApiErrorMessage(error, 'Eroare la marcarea rezervării ca no-show.'));
+    }
   };
 
   const handleBlockSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!currentUser || !activeFacilityId) return alert('Autentifică-te ca profesor/admin.');
+    if (!currentUser || !activeFacilityId || !hour) {
+      setOperationError('Autentifică-te și alege un slot valid.');
+      return;
+    }
     try {
+      setOperationError(null);
       await createAcademicBlock(currentUser, activeFacilityId, dayIndex, hour, courseName, startDate, endDate);
       await onDataChanged();
     } catch (err) {
-      alert(err instanceof Error ? err.message : 'Eroare la blocare.');
+      setOperationError(getApiErrorMessage(err, 'Eroare la blocare.'));
     }
   };
 
   return (
     <div className="space-y-6">
+      {operationError && (
+        <div role="alert" className="rounded-xl border border-[#FF3B30]/20 bg-[#FF3B30]/[0.06] p-3 text-sm text-[#C92A20]">
+          {operationError}
+        </div>
+      )}
+      {currentUser?.role === 'ADMIN' && (
       <Card title="Recepție: Validare Prezență Check-in (PIN)" icon={<KeyRound className="h-4 w-4 text-[#0071E3]" />}>
         <form onSubmit={handlePinVerify} className="flex flex-wrap items-center gap-3">
           <input
@@ -105,7 +148,7 @@ export const CheckInAndAdminPanel = ({
               {pending.map((b) => (
                 <div key={b.id} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 text-xs transition hover:bg-[#F5F5F7]/80">
                   <span className="text-[#1D1D1F]">
-                    <strong className="font-semibold text-[#1D1D1F]">{b.userName}</strong> — {b.facilityName} ({DAYS[b.dayIndex]}, {b.hour}) | PIN:{' '}
+                    <strong className="font-semibold text-[#1D1D1F]">{b.userName}</strong> — {b.facilityName} ({b.bookingDate}, {DAYS[b.dayIndex]}, {b.hour}) | PIN:{' '}
                     <strong className="font-mono text-[#0071E3] font-semibold">{b.pinCode}</strong>
                   </span>
                   <button
@@ -113,7 +156,7 @@ export const CheckInAndAdminPanel = ({
                     onClick={() => handleNoShow(b.id)}
                     className="inline-flex items-center gap-1.5 rounded-xl border border-[#FF9500]/30 bg-[#FF9500]/10 px-3 py-1.5 text-xs font-medium text-[#B25E00] hover:bg-[#FF9500]/20 transition"
                   >
-                    <TimerOff className="h-3.5 w-3.5" /> Simulează No-Show (15m)
+                    <TimerOff className="h-3.5 w-3.5" /> Marchează No-Show
                   </button>
                 </div>
               ))}
@@ -121,7 +164,9 @@ export const CheckInAndAdminPanel = ({
           )}
         </div>
       </Card>
+      )}
 
+      {currentUser && currentUser.role !== 'STUDENT' && (
       <Card title="Blocare Orar Didactic Recurent" icon={<CalendarOff className="h-4 w-4 text-[#FF9500]" />}>
         <form onSubmit={handleBlockSubmit} className="grid grid-cols-1 gap-3.5 md:grid-cols-3">
           <div>
@@ -143,7 +188,7 @@ export const CheckInAndAdminPanel = ({
               onChange={(e) => setDayIndex(Number(e.target.value))}
               className="w-full rounded-xl border border-black/[0.08] bg-[#F5F5F7] px-3 py-2 text-xs text-[#1D1D1F] transition focus:bg-white focus:border-[#0071E3] focus:outline-none"
             >
-              {DAYS.slice(0, 5).map((d, idx) => (
+              {DAYS.map((d, idx) => (
                 <option key={d} value={idx}>{d}</option>
               ))}
             </select>
@@ -155,8 +200,8 @@ export const CheckInAndAdminPanel = ({
               onChange={(e) => setHour(e.target.value)}
               className="w-full rounded-xl border border-black/[0.08] bg-[#F5F5F7] px-3 py-2 text-xs text-[#1D1D1F] transition focus:bg-white focus:border-[#0071E3] focus:outline-none"
             >
-              {HOURS.map((h) => (
-                <option key={h} value={h}>{h}</option>
+              {slotOptions.map((slotHour) => (
+                <option key={slotHour} value={slotHour}>{slotHour}</option>
               ))}
             </select>
           </div>
@@ -201,6 +246,7 @@ export const CheckInAndAdminPanel = ({
             </button>
           </div>
         </form>
+        {scheduleError && <p role="alert" className="mt-3 text-xs text-[#C92A20]">{scheduleError}</p>}
 
         {academicBlocks.length > 0 && (
           <div className="mt-5 divide-y divide-black/[0.04] rounded-2xl border border-black/[0.06] bg-white overflow-hidden">
@@ -211,7 +257,15 @@ export const CheckInAndAdminPanel = ({
                 </span>
                 <button
                   type="button"
-                  onClick={async () => { await deleteAcademicBlock(b.id); await onDataChanged(); }}
+                  onClick={async () => {
+                    try {
+                      setOperationError(null);
+                      await deleteAcademicBlock(b.id);
+                      await onDataChanged();
+                    } catch (error) {
+                      setOperationError(getApiErrorMessage(error, 'Eroare la ștergerea blocajului.'));
+                    }
+                  }}
                   className="rounded-lg p-1.5 text-[#FF3B30] hover:bg-[#FF3B30]/10 transition"
                   title="Șterge blocajul"
                 >
@@ -222,6 +276,7 @@ export const CheckInAndAdminPanel = ({
           </div>
         )}
       </Card>
+      )}
     </div>
   );
 };

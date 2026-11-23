@@ -1,8 +1,8 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { CalendarDays, Settings, ShieldAlert, Ticket } from 'lucide-react';
 import { getAcademicBlocks, getBookings, getPenalties, getWaitlistEntries } from './api/bookingClient';
+import { setAuthToken } from './api/client';
 import { fetchFacilities } from './api/facilitiesApi';
-import { fetchUsersFromDb } from './api/authApi';
 import { AuthBar } from './components/AuthBar';
 import { CheckInAndAdminPanel } from './components/CheckInAndAdminPanel';
 import { FacilityAdminPanel } from './components/FacilityAdminPanel';
@@ -19,14 +19,9 @@ import type { Facility } from './types/facility';
 
 type Tab = 'GRID' | 'MY_BOOKINGS' | 'CHECKIN' | 'ADMIN';
 
-const SESSION_KEY = 'csb_current_user_v1';
-
 export default function App() {
   const [tab, setTab] = useState<Tab>('GRID');
-  const [user, setUser] = useState<UserSession | null>(() => {
-    const saved = localStorage.getItem(SESSION_KEY);
-    return saved ? (JSON.parse(saved) as UserSession) : null;
-  });
+  const [user, setUser] = useState<UserSession | null>(null);
 
   const [facilities, setFacilities] = useState<Facility[]>([]);
   const [bookings, setBookings] = useState<BookingRecord[]>([]);
@@ -35,15 +30,12 @@ export default function App() {
   const [blocks, setBlocks] = useState<AcademicBlockRecord[]>([]);
   const [loading, setLoading] = useState(true);
 
-  const loadAll = async () => {
+  const loadAll = useCallback(async () => {
     try {
-      const [f, b, w, p, ab] = await Promise.all([
-        fetchFacilities(),
-        getBookings(),
-        getWaitlistEntries(),
-        getPenalties(),
-        getAcademicBlocks(),
-      ]);
+      const [f, ab] = await Promise.all([fetchFacilities(), getAcademicBlocks()]);
+      const [b, w, p] = user
+        ? await Promise.all([getBookings(), getWaitlistEntries(), getPenalties()])
+        : [[], [], []];
       setFacilities(f);
       setBookings(b);
       setWaitlist(w);
@@ -54,66 +46,58 @@ export default function App() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [user]);
 
   useEffect(() => {
     let ignore = false;
-    Promise.all([
-      fetchFacilities(),
-      getBookings(),
-      getWaitlistEntries(),
-      getPenalties(),
-      getAcademicBlocks(),
-    ])
-      .then(([f, b, w, p, ab]) => {
+    const fetchData = async () => {
+      try {
+        const [f, ab] = await Promise.all([fetchFacilities(), getAcademicBlocks()]);
+        const [b, w, p] = user
+          ? await Promise.all([getBookings(), getWaitlistEntries(), getPenalties()])
+          : [[], [], []];
         if (!ignore) {
           setFacilities(f);
           setBookings(b);
           setWaitlist(w);
           setPenalties(p);
           setBlocks(ab);
-          setLoading(false);
         }
-      })
-      .catch(() => {
-        if (!ignore) {
-          alert('Eroare la conectarea cu backend-ul (port 5000).');
-          setLoading(false);
-        }
-      });
-
-    // Dacă nu există sesiune salvată, preia primul utilizator activ din baza de date PostgreSQL
-    if (!localStorage.getItem(SESSION_KEY)) {
-      fetchUsersFromDb()
-        .then((users) => {
-          if (!ignore && users.length > 0) {
-            setUser(users[0]);
-            localStorage.setItem(SESSION_KEY, JSON.stringify(users[0]));
-          }
-        })
-        .catch(() => {});
-    }
-
+      } catch {
+        if (!ignore) alert('Eroare la conectarea cu backend-ul.');
+      } finally {
+        if (!ignore) setLoading(false);
+      }
+    };
+    void fetchData();
     return () => {
       ignore = true;
     };
-  }, []);
+  }, [user]);
 
   const handleLogin = (session: UserSession) => {
+    setAuthToken(session.token);
     setUser(session);
-    localStorage.setItem(SESSION_KEY, JSON.stringify(session));
   };
 
   const handleLogout = () => {
+    setAuthToken(null);
     setUser(null);
-    localStorage.removeItem(SESSION_KEY);
+    setTab('GRID');
+    setBookings([]);
+    setWaitlist([]);
+    setPenalties([]);
   };
 
   const navItems: { id: Tab; label: string; icon: ReactNode }[] = [
     { id: 'GRID', label: 'Calendar Orar', icon: <CalendarDays className="h-4 w-4" /> },
-    { id: 'MY_BOOKINGS', label: 'Rezervările Mele', icon: <Ticket className="h-4 w-4" /> },
-    { id: 'CHECKIN', label: 'Recepție & Didactic', icon: <ShieldAlert className="h-4 w-4" /> },
-    { id: 'ADMIN', label: 'Facilități', icon: <Settings className="h-4 w-4" /> },
+    ...(user ? [{ id: 'MY_BOOKINGS' as const, label: 'Rezervările Mele', icon: <Ticket className="h-4 w-4" /> }] : []),
+    ...(user && user.role !== 'STUDENT'
+      ? [{ id: 'CHECKIN' as const, label: 'Recepție & Didactic', icon: <ShieldAlert className="h-4 w-4" /> }]
+      : []),
+    ...(user?.role === 'ADMIN'
+      ? [{ id: 'ADMIN' as const, label: 'Facilități', icon: <Settings className="h-4 w-4" /> }]
+      : []),
   ];
 
   return (
@@ -159,13 +143,10 @@ export default function App() {
           <WeeklyGrid
             facilities={facilities}
             currentUser={user}
-            bookings={bookings}
-            waitlist={waitlist}
-            academicBlocks={blocks}
             onDataChanged={loadAll}
           />
         )}
-        {tab === 'MY_BOOKINGS' && (
+        {tab === 'MY_BOOKINGS' && user && (
           <MyBookingsPanel
             currentUser={user}
             bookings={bookings}
@@ -174,7 +155,7 @@ export default function App() {
             onDataChanged={loadAll}
           />
         )}
-        {tab === 'CHECKIN' && (
+        {tab === 'CHECKIN' && user && user.role !== 'STUDENT' && (
           <CheckInAndAdminPanel
             currentUser={user}
             facilities={facilities}
@@ -183,7 +164,7 @@ export default function App() {
             onDataChanged={loadAll}
           />
         )}
-        {tab === 'ADMIN' && (
+        {tab === 'ADMIN' && user?.role === 'ADMIN' && (
           <FacilityAdminPanel facilities={facilities} loading={loading} onDataChanged={loadAll} />
         )}
       </div>

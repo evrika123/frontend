@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Check, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { createFacility, deleteFacility, updateFacility } from '../api/facilitiesApi';
+import { getApiErrorMessage } from '../api/client';
 import type { Facility, FacilityType } from '../types/facility';
 import { Badge } from './ui/Badge';
 import { Card } from './ui/Card';
@@ -18,6 +19,7 @@ export const FacilityAdminPanel = ({ facilities, loading, onDataChanged }: Facil
   const [type, setType] = useState<FacilityType>('FOOTBALL');
   const [maxCapacity, setMaxCapacity] = useState(1);
   const [isExclusive, setIsExclusive] = useState(true);
+  const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   const resetForm = () => {
     setEditingId(null);
@@ -31,6 +33,7 @@ export const FacilityAdminPanel = ({ facilities, loading, onDataChanged }: Facil
     e.preventDefault();
     if (!name.trim()) return;
     try {
+      setErrorMessage(null);
       if (editingId) {
         await updateFacility(editingId, { name, type, maxCapacity, isExclusive });
       } else {
@@ -38,8 +41,8 @@ export const FacilityAdminPanel = ({ facilities, loading, onDataChanged }: Facil
       }
       resetForm();
       await onDataChanged();
-    } catch {
-      alert('Eroare la salvarea facilității.');
+    } catch (error) {
+      setErrorMessage(getApiErrorMessage(error, 'Eroare la salvarea facilității.'));
     }
   };
 
@@ -54,16 +57,22 @@ export const FacilityAdminPanel = ({ facilities, loading, onDataChanged }: Facil
   const handleDelete = async (id: string) => {
     if (!confirm('Sigur dorești să ștergi această facilitate?')) return;
     try {
+      setErrorMessage(null);
       await deleteFacility(id);
       if (editingId === id) resetForm();
       await onDataChanged();
-    } catch {
-      alert('Eroare la ștergerea facilității.');
+    } catch (error) {
+      setErrorMessage(getApiErrorMessage(error, 'Eroare la ștergerea facilității.'));
     }
   };
 
   return (
     <div className="space-y-6">
+      {errorMessage && (
+        <div role="alert" className="rounded-xl border border-[#FF3B30]/20 bg-[#FF3B30]/[0.06] p-3 text-sm text-[#C92A20]">
+          {errorMessage}
+        </div>
+      )}
       <Card
         title={editingId ? 'Editează Facilitate' : 'Adaugă Facilitate Nouă'}
         action={editingId && (
@@ -159,7 +168,7 @@ export const FacilityAdminPanel = ({ facilities, loading, onDataChanged }: Facil
         </form>
       </Card>
 
-      <Card title="Catalog Baze Sportive (PostgreSQL)" noPadding>
+      <Card title="Catalog Baze Sportive (Supabase)" noPadding>
         {loading ? (
           <EmptyState message="Se încarcă facilitățile..." />
         ) : facilities.length === 0 ? (

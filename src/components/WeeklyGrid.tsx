@@ -1,41 +1,71 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AlertTriangle, CalendarDays, CheckCircle2, Clock, ListPlus, Users, X } from 'lucide-react';
 import { createBooking, joinWaitlist } from '../api/bookingClient';
-import { DAYS, HOURS } from '../constants/schedule';
-import type {
-  AcademicBlockRecord,
-  BookingRecord,
-  UserSession,
-  WaitlistRecord,
-} from '../types/booking';
+import { fetchFacilitySlots, type FacilitySlot } from '../api/facilitiesApi';
+import { getApiErrorMessage } from '../api/client';
+import { DAYS, getDateForWeekday } from '../constants/schedule';
+import type { UserSession } from '../types/booking';
 import type { Facility } from '../types/facility';
 import { SlotCell } from './SlotCell';
 
 interface WeeklyGridProps {
   facilities: Facility[];
   currentUser: UserSession | null;
-  bookings: BookingRecord[];
-  waitlist: WaitlistRecord[];
-  academicBlocks: AcademicBlockRecord[];
   onDataChanged: () => Promise<void>;
+}
+
+interface SlotModal {
+  dayIndex: number;
+  hour: string;
+  bookingDate: string;
+  isFull: boolean;
 }
 
 export const WeeklyGrid = ({
   facilities,
   currentUser,
-  bookings,
-  waitlist,
-  academicBlocks,
   onDataChanged,
 }: WeeklyGridProps) => {
   const [facilityId, setFacilityId] = useState('');
-  const [slotModal, setSlotModal] = useState<{ dayIndex: number; hour: string; isFull: boolean } | null>(null);
+  const [slotModal, setSlotModal] = useState<SlotModal | null>(null);
   const [pinResult, setPinResult] = useState<string | null>(null);
   const [waitlistPos, setWaitlistPos] = useState<number | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [slots, setSlots] = useState<FacilitySlot[]>([]);
+  const [loadedFacilityId, setLoadedFacilityId] = useState<string | null>(null);
+  const [refreshVersion, setRefreshVersion] = useState(0);
 
   const facility = facilities.find((item) => item.id === facilityId) || facilities[0] || null;
+  const facilityIdForSlots = facility?.id;
+
+  useEffect(() => {
+    if (!facilityIdForSlots) return;
+
+    let ignore = false;
+    Promise.all(
+      DAYS.map((_, dayIndex) =>
+        fetchFacilitySlots(facilityIdForSlots, getDateForWeekday(dayIndex)),
+      ),
+    )
+      .then((schedules) => {
+        if (!ignore) {
+          setSlots(schedules.flat());
+          setLoadedFacilityId(facilityIdForSlots);
+        }
+      })
+      .catch((error: unknown) => {
+        if (!ignore) {
+          setSlots([]);
+          setErrorMsg(getApiErrorMessage(error, 'Nu s-a putut prelua orarul.'));
+          setLoadedFacilityId(facilityIdForSlots);
+        }
+      });
+
+    return () => {
+      ignore = true;
+    };
+  }, [facilityIdForSlots, refreshVersion]);
 
   const closeModal = () => {
     setSlotModal(null);
@@ -45,30 +75,44 @@ export const WeeklyGrid = ({
   };
 
   const handleBook = async () => {
-    if (!currentUser || !facility || !slotModal || saving) return;
+    if (!currentUser || currentUser.role !== 'STUDENT' || !facility || !slotModal || saving) return;
     try {
       setSaving(true);
       setErrorMsg(null);
-      const booking = await createBooking(currentUser, facility, slotModal.dayIndex, slotModal.hour);
+      const booking = await createBooking(
+        currentUser,
+        facility,
+        slotModal.dayIndex,
+        slotModal.hour,
+        slotModal.bookingDate,
+      );
       await onDataChanged();
+      setRefreshVersion((version) => version + 1);
       setPinResult(booking.pinCode);
     } catch (error) {
-      setErrorMsg(error instanceof Error ? error.message : 'Eroare la rezervare.');
+      setErrorMsg(getApiErrorMessage(error, 'Eroare la rezervare.'));
     } finally {
       setSaving(false);
     }
   };
 
   const handleWaitlist = async () => {
-    if (!currentUser || !facility || !slotModal || saving) return;
+    if (!currentUser || currentUser.role !== 'STUDENT' || !facility || !slotModal || saving) return;
     try {
       setSaving(true);
       setErrorMsg(null);
-      const entry = await joinWaitlist(currentUser, facility, slotModal.dayIndex, slotModal.hour);
+      const entry = await joinWaitlist(
+        currentUser,
+        facility,
+        slotModal.dayIndex,
+        slotModal.hour,
+        slotModal.bookingDate,
+      );
       await onDataChanged();
+      setRefreshVersion((version) => version + 1);
       setWaitlistPos(entry.position);
     } catch (error) {
-      setErrorMsg(error instanceof Error ? error.message : 'Eroare la înscriere.');
+      setErrorMsg(getApiErrorMessage(error, 'Eroare la înscriere.'));
     } finally {
       setSaving(false);
     }
@@ -78,12 +122,14 @@ export const WeeklyGrid = ({
     return (
       <div className="rounded-2xl border border-black/[0.06] bg-white p-12 text-center shadow-[0_2px_12px_rgba(0,0,0,0.03)]">
         <CalendarDays className="mx-auto mb-3 h-8 w-8 text-[#86868B]" />
-        <p className="text-sm text-[#86868B]">Adaugă o facilitate în tab-ul Administrare pentru a vedea orarul.</p>
+        <p className="text-sm text-[#86868B]">Nu există facilități sportive în baza de date.</p>
       </div>
     );
   }
 
   const capacity = facility.isExclusive ? 1 : facility.maxCapacity;
+  const slotHours = [...new Set(slots.map((slot) => slot.startTime))].sort();
+  const slotsLoading = loadedFacilityId !== facility.id;
 
   return (
     <div className="space-y-6">
@@ -116,6 +162,12 @@ export const WeeklyGrid = ({
         </div>
       </div>
 
+      {errorMsg && !slotModal && (
+        <div role="alert" className="rounded-xl border border-[#FF3B30]/20 bg-[#FF3B30]/[0.06] p-3 text-sm text-[#C92A20]">
+          {errorMsg}
+        </div>
+      )}
+
       <div className="overflow-x-auto rounded-2xl border border-black/[0.06] bg-white shadow-[0_2px_12px_rgba(0,0,0,0.03)]">
         <table className="w-full min-w-[820px] border-collapse text-center text-xs">
           <thead>
@@ -123,52 +175,56 @@ export const WeeklyGrid = ({
               <th className="w-24 border-r border-black/[0.06] px-3 py-3.5">
                 <span className="inline-flex items-center gap-1"><Clock className="h-3.5 w-3.5" />Ora</span>
               </th>
-              {DAYS.map((day) => <th key={day} className="border-r border-black/[0.06] px-3 py-3.5">{day}</th>)}
+              {DAYS.map((day, dayIndex) => (
+                <th key={day} className="border-r border-black/[0.06] px-3 py-3.5">
+                  {day}<span className="mt-1 block text-[10px] font-normal">{getDateForWeekday(dayIndex)}</span>
+                </th>
+              ))}
             </tr>
           </thead>
           <tbody className="divide-y divide-black/[0.04]">
-            {HOURS.map((hour) => (
+            {slotsLoading ? (
+              <tr><td colSpan={8} className="p-8 text-center text-[#86868B]">Se încarcă orarul din baza de date…</td></tr>
+            ) : slotHours.length === 0 ? (
+              <tr><td colSpan={8} className="p-8 text-center text-[#86868B]">Nu există sloturi configurate în baza de date.</td></tr>
+            ) : slotHours.map((hour) => (
               <tr key={hour} className="transition-colors hover:bg-[#FAFAFC]/50">
                 <td className="border-r border-black/[0.06] bg-[#FAFAFC]/70 py-2.5 font-mono text-[#86868B]">{hour}</td>
                 {DAYS.map((_, dayIndex) => {
-                  const block = academicBlocks.find(
-                    (item) => item.facilityId === facility.id && item.dayIndex === dayIndex && item.hour === hour,
-                  );
-                  const booked = bookings.filter(
-                    (item) =>
-                      item.facilityId === facility.id &&
-                      item.dayIndex === dayIndex &&
-                      item.hour === hour &&
-                      (item.status === 'CONFIRMED' || item.status === 'CHECKED_IN'),
-                  ).length;
-                  const queued = waitlist.filter(
-                    (item) =>
-                      item.facilityId === facility.id &&
-                      item.dayIndex === dayIndex &&
-                      item.hour === hour &&
-                      item.status === 'WAITING',
-                  ).length;
-                  const isFull = booked >= capacity;
-
+                  const slot = slots.find((item) => item.dayIndex === dayIndex && item.startTime === hour);
+                  if (!slot) {
+                    return <td key={dayIndex} className="border-r border-black/[0.04] p-1.5 text-[#C7C7CC]">—</td>;
+                  }
+                  const isFull = slot.status === 'OCCUPIED';
+                  const isDidactic = slot.status === 'DIDACTIC_BLOCKED';
                   return (
                     <td key={dayIndex} className="border-r border-black/[0.04] p-1.5">
                       <SlotCell
-                        isDidactic={Boolean(block)}
-                        didacticTitle={block ? `${block.courseName} (${block.professorName})` : undefined}
+                        isDidactic={isDidactic}
+                        didacticTitle={slot.academicBlock?.courseName}
                         isFull={isFull}
                         isExclusive={facility.isExclusive}
-                        remaining={Math.max(0, capacity - booked)}
-                        capacity={capacity}
-                        waitlistCount={queued}
+                        remaining={slot.remaining}
+                        capacity={slot.capacity}
+                        waitlistCount={slot.waitlistCount}
                         onClick={() => {
                           if (!currentUser) {
                             setErrorMsg('Autentifică-te mai întâi cu contul USV.');
                             return;
                           }
+                          if (currentUser.role !== 'STUDENT') {
+                            setErrorMsg('Doar studenții pot crea rezervări sau intra în lista de așteptare.');
+                            return;
+                          }
                           setErrorMsg(null);
                           setPinResult(null);
                           setWaitlistPos(null);
-                          setSlotModal({ dayIndex, hour, isFull });
+                          setSlotModal({
+                            dayIndex,
+                            hour,
+                            bookingDate: slot.bookingDate,
+                            isFull,
+                          });
                         }}
                       />
                     </td>
@@ -193,7 +249,9 @@ export const WeeklyGrid = ({
                 <h2 id="booking-dialog-title" className="text-lg font-semibold text-[#1D1D1F]">
                   {pinResult ? 'Rezervare confirmată' : waitlistPos ? 'Lista de așteptare' : slotModal.isFull ? 'Slot ocupat' : 'Confirmă rezervarea'}
                 </h2>
-                <p className="mt-0.5 text-xs text-[#86868B]">{facility.name} • {DAYS[slotModal.dayIndex]}, {slotModal.hour}</p>
+                <p className="mt-0.5 text-xs text-[#86868B]">
+                  {facility.name} · {slotModal.bookingDate} · {DAYS[slotModal.dayIndex]}, {slotModal.hour}
+                </p>
               </div>
               <button
                 type="button"
@@ -218,7 +276,7 @@ export const WeeklyGrid = ({
               <div className="space-y-4 pt-5 text-center">
                 <ListPlus className="mx-auto h-10 w-10 text-[#FF9500]" />
                 <p className="text-sm text-[#6E6E73]">
-                  Ești pe poziția <strong className="text-[#1D1D1F]">#{waitlistPos}</strong> în coada de așteptare.
+                  Ești pe poziția <strong className="text-[#1D1D1F">#{waitlistPos}</strong> în coada de așteptare.
                 </p>
                 <button type="button" onClick={closeModal} className="w-full rounded-xl bg-[#0071E3] py-2.5 text-sm font-medium text-white hover:bg-[#0077ED]">Închide</button>
               </div>

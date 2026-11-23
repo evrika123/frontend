@@ -4,11 +4,17 @@ export interface UserSession {
   id: string;
   fullName: string;
   role: UserRole;
-  email?: string;
-  token?: string;
+  email: string;
+  token: string;
 }
 
-export type BookingStatus = 'CONFIRMED' | 'CHECKED_IN' | 'NO_SHOW' | 'CANCELLED_STUDENT';
+export type BookingStatus =
+  | 'CONFIRMED'
+  | 'CHECKED_IN'
+  | 'COMPLETED'
+  | 'NO_SHOW'
+  | 'CANCELLED_STUDENT'
+  | 'CANCELLED_ADMIN';
 
 export interface BookingRecord {
   id: string;
@@ -18,8 +24,10 @@ export interface BookingRecord {
   facilityName: string;
   dayIndex: number;
   hour: string;
+  bookingDate: string;
   status: BookingStatus;
   pinCode: string;
+  checkInAt?: string | null;
   createdAt: string;
 }
 
@@ -32,7 +40,8 @@ export interface WaitlistRecord {
   dayIndex: number;
   hour: string;
   position: number;
-  status: 'WAITING' | 'CONVERTED';
+  bookingDate: string;
+  status: 'WAITING' | 'NOTIFIED' | 'EXPIRED' | 'CONVERTED';
 }
 
 export interface PenaltyRecord {
@@ -41,6 +50,7 @@ export interface PenaltyRecord {
   bookingId: string;
   reason: string;
   createdAt: string;
+  expiresAt: string;
 }
 
 export interface AcademicBlockRecord {

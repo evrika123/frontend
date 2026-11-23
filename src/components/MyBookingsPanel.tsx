@@ -21,15 +21,19 @@ interface MyBookingsPanelProps {
 const STATUS_LABEL: Record<BookingStatus, string> = {
   CONFIRMED: 'Confirmată',
   CHECKED_IN: 'Check-in efectuat',
+  COMPLETED: 'Finalizată',
   NO_SHOW: 'No-show',
   CANCELLED_STUDENT: 'Anulată',
+  CANCELLED_ADMIN: 'Anulată de administrator',
 };
 
 const STATUS_CLASS: Record<BookingStatus, string> = {
   CONFIRMED: 'bg-[#34C759]/10 text-[#1B8738]',
   CHECKED_IN: 'bg-[#0071E3]/10 text-[#0071E3]',
+  COMPLETED: 'bg-[#86868B]/10 text-[#6E6E73]',
   NO_SHOW: 'bg-[#FF3B30]/10 text-[#C92A20]',
   CANCELLED_STUDENT: 'bg-[#86868B]/10 text-[#6E6E73]',
+  CANCELLED_ADMIN: 'bg-[#86868B]/10 text-[#6E6E73]',
 };
 
 export const MyBookingsPanel = ({
@@ -49,9 +53,15 @@ export const MyBookingsPanel = ({
     );
   }
 
-  const myBookings = bookings.filter((booking) => booking.userId === currentUser.id);
-  const myWaitlist = waitlist.filter((entry) => entry.userId === currentUser.id && entry.status === 'WAITING');
-  const myStrikes = penalties.filter((penalty) => penalty.userId === currentUser.id).length;
+  const myBookings = currentUser.role === 'ADMIN'
+    ? bookings
+    : bookings.filter((booking) => booking.userId === currentUser.id);
+  const myWaitlist = waitlist.filter(
+    (entry) => (currentUser.role === 'ADMIN' || entry.userId === currentUser.id) && entry.status === 'WAITING',
+  );
+  const myStrikes = penalties.filter(
+    (penalty) => currentUser.role === 'ADMIN' || penalty.userId === currentUser.id,
+  ).length;
   const activeCount = myBookings.filter(
     (booking) => booking.status === 'CONFIRMED' || booking.status === 'CHECKED_IN',
   ).length;
@@ -101,7 +111,9 @@ export const MyBookingsPanel = ({
               <div key={booking.id} className="flex flex-wrap items-center justify-between gap-3 px-6 py-4">
                 <div>
                   <p className="text-sm font-semibold text-[#1D1D1F]">{booking.facilityName}</p>
-                  <p className="text-xs text-[#86868B]">{DAYS[booking.dayIndex]}, ora {booking.hour}</p>
+                  <p className="text-xs text-[#86868B]">
+                    {booking.bookingDate} · {DAYS[booking.dayIndex]}, ora {booking.hour}
+                  </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   {booking.status === 'CONFIRMED' && (

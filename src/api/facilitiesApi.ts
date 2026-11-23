@@ -1,17 +1,15 @@
-import axios from 'axios';
+import { apiClient } from './client';
 import type { Facility } from '../types/facility';
 
-const API_BASE = 'http://localhost:5000/api/v1/facilities';
-
 export const fetchFacilities = async (): Promise<Facility[]> => {
-  const response = await axios.get(API_BASE);
+  const response = await apiClient.get<Facility[]>('/facilities');
   return response.data;
 };
 
 export const createFacility = async (
   data: Omit<Facility, 'id' | 'createdAt'>
 ): Promise<Facility> => {
-  const response = await axios.post(API_BASE, data);
+  const response = await apiClient.post<Facility>('/facilities', data);
   return response.data;
 };
 
@@ -19,10 +17,34 @@ export const updateFacility = async (
   id: string,
   data: Partial<Omit<Facility, 'id' | 'createdAt'>>
 ): Promise<Facility> => {
-  const response = await axios.put(`${API_BASE}/${id}`, data);
+  const response = await apiClient.put<Facility>(`/facilities/${id}`, data);
   return response.data;
 };
 
 export const deleteFacility = async (id: string): Promise<void> => {
-  await axios.delete(`${API_BASE}/${id}`);
+  await apiClient.delete(`/facilities/${id}`);
+};
+
+export interface FacilitySlot {
+  id: string;
+  dayIndex: number;
+  startTime: string;
+  endTime: string;
+  bookingDate: string;
+  capacity: number;
+  bookedCount: number;
+  waitlistCount: number;
+  remaining: number;
+  status: 'AVAILABLE' | 'OCCUPIED' | 'DIDACTIC_BLOCKED';
+  academicBlock: { id: string; courseName: string } | null;
+}
+
+export const fetchFacilitySlots = async (
+  facilityId: string,
+  date: string,
+): Promise<FacilitySlot[]> => {
+  const response = await apiClient.get<FacilitySlot[]>(`/facilities/${facilityId}/slots`, {
+    params: { date },
+  });
+  return response.data;
 };
