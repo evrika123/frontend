@@ -7,6 +7,8 @@ import type {
 } from '../types/booking';
 import type { Facility } from '../types/facility';
 
+const API_BASE = 'http://localhost:5000/api/v1';
+
 const KEYS = {
   BOOKINGS: 'csb_bookings_v1',
   WAITLIST: 'csb_waitlist_v1',
@@ -31,11 +33,67 @@ const write = <T>(key: string, data: T[]): void => {
 
 const generatePin = () => String(Math.floor(1000 + Math.random() * 9000));
 
-export const getBookings = async () => read<BookingRecord>(KEYS.BOOKINGS);
-export const getWaitlistEntries = async () => read<WaitlistRecord>(KEYS.WAITLIST);
-export const getPenalties = async () => read<PenaltyRecord>(KEYS.PENALTIES);
-export const getAcademicBlocks = async () => read<AcademicBlockRecord>(KEYS.BLOCKS);
+// 1. GET BOOKINGS
+export const getBookings = async (): Promise<BookingRecord[]> => {
+  try {
+    const res = await fetch(`${API_BASE}/bookings`);
+    if (res.ok) {
+      const data = (await res.json()) as BookingRecord[];
+      write(KEYS.BOOKINGS, data);
+      return data;
+    }
+  } catch {
+    // fallback la localStorage dacă backend-ul nu este pornit
+  }
+  return read<BookingRecord>(KEYS.BOOKINGS);
+};
 
+// 2. GET WAITLIST
+export const getWaitlistEntries = async (): Promise<WaitlistRecord[]> => {
+  try {
+    const res = await fetch(`${API_BASE}/waitlist`);
+    if (res.ok) {
+      const data = (await res.json()) as WaitlistRecord[];
+      write(KEYS.WAITLIST, data);
+      return data;
+    }
+  } catch {
+    // fallback
+  }
+  return read<WaitlistRecord>(KEYS.WAITLIST);
+};
+
+// 3. GET PENALTIES
+export const getPenalties = async (): Promise<PenaltyRecord[]> => {
+  try {
+    const res = await fetch(`${API_BASE}/penalties`);
+    if (res.ok) {
+      const data = (await res.json()) as PenaltyRecord[];
+      write(KEYS.PENALTIES, data);
+      return data;
+    }
+  } catch {
+    // fallback
+  }
+  return read<PenaltyRecord>(KEYS.PENALTIES);
+};
+
+// 4. GET ACADEMIC BLOCKS
+export const getAcademicBlocks = async (): Promise<AcademicBlockRecord[]> => {
+  try {
+    const res = await fetch(`${API_BASE}/academic-blocks`);
+    if (res.ok) {
+      const data = (await res.json()) as AcademicBlockRecord[];
+      write(KEYS.BLOCKS, data);
+      return data;
+    }
+  } catch {
+    // fallback
+  }
+  return read<AcademicBlockRecord>(KEYS.BLOCKS);
+};
+
+// 5. CREATE BOOKING
 export const createBooking = async (
   user: UserSession,
   facility: Facility,
@@ -74,6 +132,26 @@ export const createBooking = async (
     throw new Error('Slot ocupat. Te poți înscrie pe lista de așteptare.');
   }
 
+  try {
+    const res = await fetch(`${API_BASE}/bookings`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        userId: user.id,
+        facilityId: facility.id,
+        dayIndex,
+        hour,
+      }),
+    });
+    if (res.ok) {
+      const serverRecord = (await res.json()) as BookingRecord;
+      write(KEYS.BOOKINGS, [serverRecord, ...bookings]);
+      return serverRecord;
+    }
+  } catch {
+    // fallback local
+  }
+
   const record: BookingRecord = {
     id: crypto.randomUUID(),
     userId: user.id,
@@ -91,6 +169,7 @@ export const createBooking = async (
   return record;
 };
 
+// 6. JOIN WAITLIST
 export const joinWaitlist = async (
   user: UserSession,
   facility: Facility,
@@ -161,7 +240,14 @@ const releaseAndPromote = (bookings: BookingRecord[], target: BookingRecord) => 
   );
 };
 
+// 7. CANCEL BOOKING
 export const cancelBooking = async (bookingId: string): Promise<void> => {
+  try {
+    await fetch(`${API_BASE}/bookings/${bookingId}/cancel`, { method: 'POST' });
+  } catch {
+    // fallback
+  }
+
   const bookings = read<BookingRecord>(KEYS.BOOKINGS);
   const target = bookings.find((b) => b.id === bookingId);
   if (!target) throw new Error('Rezervarea nu există.');
@@ -172,7 +258,34 @@ export const cancelBooking = async (bookingId: string): Promise<void> => {
   releaseAndPromote(updated, target);
 };
 
+// 8. CHECK-IN PIN
 export const checkInWithPin = async (pinCode: string): Promise<BookingRecord> => {
+  try {
+    const res = await fetch(`${API_BASE}/bookings/check-in`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ pinCode: pinCode.trim() }),
+    });
+
+    if (res.ok) {
+      const updated = (await res.json()) as BookingRecord;
+      const bookings = read<BookingRecord>(KEYS.BOOKINGS);
+      write(
+        KEYS.BOOKINGS,
+        bookings.map((b) => (b.id === updated.id ? updated : b)),
+      );
+      return updated;
+    }
+
+    const err = (await res.json()) as { error?: string };
+    throw new Error(err.error || 'Cod PIN invalid.');
+  } catch (error) {
+    if (error instanceof Error && !error.message.includes('fetch') && !error.message.includes('Failed to fetch')) {
+      throw error;
+    }
+  }
+
+  // Fallback local dacă serverul nu răspunde
   const bookings = read<BookingRecord>(KEYS.BOOKINGS);
   const match = bookings.find((b) => b.pinCode === pinCode.trim() && b.status === 'CONFIRMED');
   if (!match) throw new Error('Cod PIN invalid sau rezervare deja procesată.');
@@ -185,7 +298,14 @@ export const checkInWithPin = async (pinCode: string): Promise<BookingRecord> =>
   return updated;
 };
 
+// 9. TRIGGER NO-SHOW
 export const triggerNoShowPenalty = async (bookingId: string): Promise<void> => {
+  try {
+    await fetch(`${API_BASE}/bookings/${bookingId}/no-show`, { method: 'POST' });
+  } catch {
+    // fallback
+  }
+
   const bookings = read<BookingRecord>(KEYS.BOOKINGS);
   const target = bookings.find((b) => b.id === bookingId && b.status === 'CONFIRMED');
   if (!target) throw new Error('Rezervarea nu este activă.');
@@ -208,6 +328,7 @@ export const triggerNoShowPenalty = async (bookingId: string): Promise<void> => 
   releaseAndPromote(updated, target);
 };
 
+// 10. CREATE ACADEMIC BLOCK
 export const createAcademicBlock = async (
   professor: UserSession,
   facilityId: string,
@@ -218,6 +339,24 @@ export const createAcademicBlock = async (
   endDate: string,
 ): Promise<void> => {
   if (professor.role === 'STUDENT') throw new Error('Permisiuni insuficiente.');
+
+  try {
+    await fetch(`${API_BASE}/academic-blocks`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        professorId: professor.id,
+        facilityId,
+        dayIndex,
+        hour,
+        courseName: courseName.trim(),
+        startDate,
+        endDate,
+      }),
+    });
+  } catch {
+    // fallback
+  }
 
   const blocks = read<AcademicBlockRecord>(KEYS.BLOCKS);
   write(KEYS.BLOCKS, [
@@ -235,7 +374,14 @@ export const createAcademicBlock = async (
   ]);
 };
 
+// 11. DELETE ACADEMIC BLOCK
 export const deleteAcademicBlock = async (id: string): Promise<void> => {
+  try {
+    await fetch(`${API_BASE}/academic-blocks/${id}`, { method: 'DELETE' });
+  } catch {
+    // fallback
+  }
+
   write(
     KEYS.BLOCKS,
     read<AcademicBlockRecord>(KEYS.BLOCKS).filter((b) => b.id !== id),
