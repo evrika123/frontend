@@ -143,6 +143,8 @@ export default function App() {
           <WeeklyGrid
             facilities={facilities}
             currentUser={user}
+            bookings={bookings}
+            waitlist={waitlist}
             onDataChanged={loadAll}
           />
         )}

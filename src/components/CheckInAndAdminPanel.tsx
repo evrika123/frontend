@@ -41,8 +41,11 @@ export const CheckInAndAdminPanel = ({
   const [slotOptions, setSlotOptions] = useState<string[]>([]);
   const [scheduleError, setScheduleError] = useState<string | null>(null);
   const [operationError, setOperationError] = useState<string | null>(null);
+  const [blockFeedback, setBlockFeedback] = useState<string | null>(null);
 
-  const activeFacilityId = facilityId || facilities[0]?.id || '';
+  const activeFacilityId = facilities.some((f) => f.id === facilityId)
+    ? facilityId
+    : facilities[0]?.id || '';
   const pending = bookings.filter((b) => b.status === 'CONFIRMED');
 
   useEffect(() => {
@@ -76,7 +79,7 @@ export const CheckInAndAdminPanel = ({
       setPinInput('');
       await onDataChanged();
     } catch (err) {
-      setPinFeedback({ ok: false, text: err instanceof Error ? err.message : 'PIN invalid.' });
+      setPinFeedback({ ok: false, text: getApiErrorMessage(err, 'PIN invalid.') });
     }
   };
 
@@ -98,7 +101,10 @@ export const CheckInAndAdminPanel = ({
     }
     try {
       setOperationError(null);
+      setBlockFeedback(null);
       await createAcademicBlock(currentUser, activeFacilityId, dayIndex, hour, courseName, startDate, endDate);
+      setCourseName('');
+      setBlockFeedback(`Blocaj didactic adăugat pentru ${DAYS[dayIndex]}, ora ${hour}.`);
       await onDataChanged();
     } catch (err) {
       setOperationError(getApiErrorMessage(err, 'Eroare la blocare.'));
@@ -117,6 +123,8 @@ export const CheckInAndAdminPanel = ({
         <form onSubmit={handlePinVerify} className="flex flex-wrap items-center gap-3">
           <input
             type="text"
+            inputMode="numeric"
+            pattern="\d{4}"
             maxLength={4}
             value={pinInput}
             onChange={(e) => setPinInput(e.target.value)}
@@ -240,39 +248,48 @@ export const CheckInAndAdminPanel = ({
           <div className="md:col-span-3 pt-1">
             <button
               type="submit"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#0071E3] px-4 py-2 text-xs font-medium text-white shadow-sm transition hover:bg-[#0077ED] active:scale-[0.99]"
+              disabled={!hour}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-[#0071E3] px-4 py-2 text-xs font-medium text-white shadow-sm transition hover:bg-[#0077ED] active:scale-[0.99] disabled:opacity-50"
             >
               <Plus className="h-4 w-4" /> Blochează Slot Semestrial
             </button>
           </div>
         </form>
+        {blockFeedback && <p className="mt-3 text-xs font-medium text-[#1B8738]">{blockFeedback}</p>}
         {scheduleError && <p role="alert" className="mt-3 text-xs text-[#C92A20]">{scheduleError}</p>}
 
         {academicBlocks.length > 0 && (
           <div className="mt-5 divide-y divide-black/[0.04] rounded-2xl border border-black/[0.06] bg-white overflow-hidden">
-            {academicBlocks.map((b) => (
-              <div key={b.id} className="flex items-center justify-between px-4 py-3 text-xs transition hover:bg-[#F5F5F7]/80">
-                <span className="text-[#1D1D1F]">
-                  <strong className="text-[#9A6700] font-semibold">{b.courseName}</strong> ({DAYS[b.dayIndex]}, {b.hour} • {b.startDate} → {b.endDate})
-                </span>
-                <button
-                  type="button"
-                  onClick={async () => {
-                    try {
-                      setOperationError(null);
-                      await deleteAcademicBlock(b.id);
-                      await onDataChanged();
-                    } catch (error) {
-                      setOperationError(getApiErrorMessage(error, 'Eroare la ștergerea blocajului.'));
-                    }
-                  }}
-                  className="rounded-lg p-1.5 text-[#FF3B30] hover:bg-[#FF3B30]/10 transition"
-                  title="Șterge blocajul"
-                >
-                  <Trash2 className="h-4 w-4" />
-                </button>
-              </div>
-            ))}
+            {academicBlocks.map((b) => {
+              const canDelete = currentUser.role === 'ADMIN' || !b.professorId || b.professorId === currentUser.id;
+              return (
+                <div key={b.id} className="flex items-center justify-between gap-2 px-4 py-3 text-xs transition hover:bg-[#F5F5F7]/80">
+                  <span className="text-[#1D1D1F]">
+                    <strong className="text-[#9A6700] font-semibold">{b.courseName}</strong>
+                    {b.facilityName ? ` · ${b.facilityName}` : ''} ({DAYS[b.dayIndex]}, {b.hour} • {b.startDate} → {b.endDate}) — <span className="text-[#86868B]">{b.professorName}</span>
+                  </span>
+                  {canDelete && (
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        try {
+                          setOperationError(null);
+                          setBlockFeedback(null);
+                          await deleteAcademicBlock(b.id);
+                          await onDataChanged();
+                        } catch (error) {
+                          setOperationError(getApiErrorMessage(error, 'Eroare la ștergerea blocajului.'));
+                        }
+                      }}
+                      className="rounded-lg p-1.5 text-[#FF3B30] hover:bg-[#FF3B30]/10 transition"
+                      title="Șterge blocajul"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  )}
+                </div>
+              );
+            })}
           </div>
         )}
       </Card>
@@ -280,4 +297,3 @@ export const CheckInAndAdminPanel = ({
     </div>
   );
 };
-

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Ban, KeyRound, ListOrdered } from 'lucide-react';
 import { cancelBooking } from '../api/bookingClient';
+import { getApiErrorMessage } from '../api/client';
 import { DAYS } from '../constants/schedule';
 import type {
   BookingRecord,
@@ -53,14 +54,15 @@ export const MyBookingsPanel = ({
     );
   }
 
-  const myBookings = currentUser.role === 'ADMIN'
+  const isAdmin = currentUser.role === 'ADMIN';
+  const myBookings = isAdmin
     ? bookings
     : bookings.filter((booking) => booking.userId === currentUser.id);
   const myWaitlist = waitlist.filter(
-    (entry) => (currentUser.role === 'ADMIN' || entry.userId === currentUser.id) && entry.status === 'WAITING',
+    (entry) => (isAdmin || entry.userId === currentUser.id) && entry.status === 'WAITING',
   );
   const myStrikes = penalties.filter(
-    (penalty) => currentUser.role === 'ADMIN' || penalty.userId === currentUser.id,
+    (penalty) => isAdmin || penalty.userId === currentUser.id,
   ).length;
   const activeCount = myBookings.filter(
     (booking) => booking.status === 'CONFIRMED' || booking.status === 'CHECKED_IN',
@@ -73,7 +75,7 @@ export const MyBookingsPanel = ({
       await cancelBooking(id);
       await onDataChanged();
     } catch (error) {
-      setErrorMessage(error instanceof Error ? error.message : 'Eroare la anularea rezervării.');
+      setErrorMessage(getApiErrorMessage(error, 'Eroare la anularea rezervării.'));
     }
   };
 
@@ -86,31 +88,40 @@ export const MyBookingsPanel = ({
       )}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
         <section className="rounded-2xl border border-black/[0.06] bg-white p-5 shadow-[0_2px_12px_rgba(0,0,0,0.03)]">
-          <p className="text-xs text-[#86868B]">Cotă rezervări active</p>
-          <p className="mt-1 text-2xl font-semibold text-[#1D1D1F]">{activeCount} / 2</p>
+          <p className="text-xs text-[#86868B]">{isAdmin ? 'Rezervări active în campus' : 'Cotă rezervări active'}</p>
+          <p className="mt-1 text-2xl font-semibold text-[#1D1D1F]">
+            {isAdmin ? activeCount : `${activeCount} / 2`}
+          </p>
         </section>
         <section className="rounded-2xl border border-black/[0.06] bg-white p-5 shadow-[0_2px_12px_rgba(0,0,0,0.03)]">
           <p className="text-xs text-[#86868B]">Listă de așteptare</p>
           <p className="mt-1 text-2xl font-semibold text-[#0071E3]">{myWaitlist.length}</p>
         </section>
         <section className="rounded-2xl border border-black/[0.06] bg-white p-5 shadow-[0_2px_12px_rgba(0,0,0,0.03)]">
-          <p className="text-xs text-[#86868B]">Penalizări (No-Show)</p>
-          <p className={`mt-1 text-2xl font-semibold ${myStrikes >= 2 ? 'text-[#FF3B30]' : 'text-[#1B8738]'}`}>{myStrikes} / 2</p>
+          <p className="text-xs text-[#86868B]">{isAdmin ? 'Penalizări active în campus' : 'Penalizări (No-Show)'}</p>
+          <p className={`mt-1 text-2xl font-semibold ${!isAdmin && myStrikes >= 2 ? 'text-[#FF3B30]' : 'text-[#1B8738]'}`}>
+            {isAdmin ? myStrikes : `${myStrikes} / 2`}
+          </p>
         </section>
       </div>
 
       <section className="overflow-hidden rounded-2xl border border-black/[0.06] bg-white shadow-[0_2px_12px_rgba(0,0,0,0.03)]">
         <div className="border-b border-black/[0.06] px-6 py-4">
-          <h2 className="text-base font-semibold text-[#1D1D1F]">Rezervările mele & coduri PIN</h2>
+          <h2 className="text-base font-semibold text-[#1D1D1F]">
+            {isAdmin ? 'Toate rezervările & coduri PIN' : 'Rezervările mele & coduri PIN'}
+          </h2>
         </div>
         {myBookings.length === 0 ? (
-          <p className="p-8 text-center text-sm text-[#86868B]">Nu ai rezervări înregistrate.</p>
+          <p className="p-8 text-center text-sm text-[#86868B]">Nu există rezervări înregistrate.</p>
         ) : (
           <div className="divide-y divide-black/[0.04]">
             {myBookings.map((booking) => (
               <div key={booking.id} className="flex flex-wrap items-center justify-between gap-3 px-6 py-4">
                 <div>
-                  <p className="text-sm font-semibold text-[#1D1D1F]">{booking.facilityName}</p>
+                  <p className="text-sm font-semibold text-[#1D1D1F]">
+                    {booking.facilityName}
+                    {isAdmin && <span className="ml-2 text-xs font-normal text-[#6E6E73]">· {booking.userName}</span>}
+                  </p>
                   <p className="text-xs text-[#86868B]">
                     {booking.bookingDate} · {DAYS[booking.dayIndex]}, ora {booking.hour}
                   </p>
@@ -149,7 +160,10 @@ export const MyBookingsPanel = ({
           <div className="divide-y divide-black/[0.04]">
             {myWaitlist.map((entry) => (
               <div key={entry.id} className="flex items-center justify-between gap-3 px-6 py-3 text-xs">
-                <span className="text-[#1D1D1F]">{entry.facilityName} ({DAYS[entry.dayIndex]}, {entry.hour})</span>
+                <span className="text-[#1D1D1F]">
+                  {entry.facilityName} ({entry.bookingDate}, {DAYS[entry.dayIndex]}, {entry.hour})
+                  {isAdmin && <span className="ml-2 text-[#86868B]">· {entry.userName}</span>}
+                </span>
                 <span className="rounded-full bg-[#FF9500]/10 px-2.5 py-1 font-medium text-[#9A6700]">Poziția #{entry.position}</span>
               </div>
             ))}

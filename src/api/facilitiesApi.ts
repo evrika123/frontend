@@ -35,7 +35,7 @@ export interface FacilitySlot {
   bookedCount: number;
   waitlistCount: number;
   remaining: number;
-  status: 'AVAILABLE' | 'OCCUPIED' | 'DIDACTIC_BLOCKED';
+  status: 'AVAILABLE' | 'OCCUPIED' | 'DIDACTIC_BLOCKED' | 'PAST';
   academicBlock: { id: string; courseName: string } | null;
 }
 
@@ -45,6 +45,16 @@ export const fetchFacilitySlots = async (
 ): Promise<FacilitySlot[]> => {
   const response = await apiClient.get<FacilitySlot[]>(`/facilities/${facilityId}/slots`, {
     params: { date },
+  });
+  return response.data;
+};
+
+export const fetchFacilityWeeklySlots = async (
+  facilityId: string,
+  dates: string[],
+): Promise<FacilitySlot[]> => {
+  const response = await apiClient.get<FacilitySlot[]>(`/facilities/${facilityId}/weekly-slots`, {
+    params: { dates: dates.join(',') },
   });
   return response.data;
 };

@@ -55,8 +55,10 @@ export interface PenaltyRecord {
 
 export interface AcademicBlockRecord {
   id: string;
+  professorId?: string;
   professorName: string;
   facilityId: string;
+  facilityName?: string;
   dayIndex: number;
   hour: string;
   courseName: string;
