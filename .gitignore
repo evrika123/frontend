@@ -26,3 +26,5 @@ dist-ssr
 # Cypress artifacts
 cypress/screenshots
 cypress/videos
+cypress/reports
+cypress/.tmp
