@@ -1,4 +1,4 @@
-import { API_BASE, CY_USERS, getTomorrowInfo } from '../support/testConstants';
+import { API_BASE, CY_USERS, DEMO_PASSWORD, getTomorrowInfo } from '../support/testConstants';
 
 interface CustomScenarioConfig {
   studentEmail: string;
@@ -57,6 +57,7 @@ describe('Playground & Test Personalizabil (Mod Interactiv / Custom Data)', () =
     cy.wrap(LOGIN_TEST_CASES).each((testCase: LoginCase, index: number) => {
       cy.log(`Caz login: ${testCase.label}`);
       cy.get('input[type="email"]').clear();
+      cy.get('input[type="password"]').clear().type(DEMO_PASSWORD);
 
       if (testCase.email !== '') {
         cy.get('input[type="email"]').type(testCase.email, { delay: 30 });

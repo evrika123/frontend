@@ -1,4 +1,4 @@
-import { API_BASE } from './testConstants';
+import { API_BASE, DEMO_PASSWORD } from './testConstants';
 
 let requestSeq = 0;
 
@@ -6,22 +6,23 @@ declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace
   namespace Cypress {
     interface Chainable {
-      loginAs(email: string): Chainable<void>;
+      loginAs(email: string, password?: string): Chainable<void>;
       logout(): Chainable<void>;
       selectFacility(name: string): Chainable<void>;
       switchTab(label: string): Chainable<void>;
-      getAuthToken(email: string): Chainable<string>;
+      getAuthToken(email: string, password?: string): Chainable<string>;
       bookSlotCell(dayIndex: number, hour: string): Chainable<string>;
       clickSlotCell(dayIndex: number, hour: string): Chainable<void>;
     }
   }
 }
 
-Cypress.Commands.add('loginAs', (email: string) => {
+Cypress.Commands.add('loginAs', (email: string, password = DEMO_PASSWORD) => {
   requestSeq += 1;
   const alias = `loginReq_${requestSeq}`;
   cy.intercept('POST', `${API_BASE}/auth/login`).as(alias);
   cy.get('input[type="email"]').clear().type(email);
+  cy.get('input[type="password"]').clear().type(password);
   cy.contains('button[type="submit"]', 'Conectare').click();
   cy.wait(`@${alias}`).its('response.statusCode').should('eq', 200);
   cy.contains('button', 'Ieșire').should('be.visible');
@@ -51,9 +52,9 @@ Cypress.Commands.add('switchTab', (label: string) => {
   cy.get('header nav').contains('button', label).click();
 });
 
-Cypress.Commands.add('getAuthToken', (email: string) => {
+Cypress.Commands.add('getAuthToken', (email: string, password = DEMO_PASSWORD) => {
   return cy
-    .request<{ token: string }>('POST', `${API_BASE}/auth/login`, { email })
+    .request<{ token: string }>('POST', `${API_BASE}/auth/login`, { email, password })
     .then((res) => res.body.token);
 });
 
