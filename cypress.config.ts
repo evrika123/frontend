@@ -28,8 +28,10 @@ const { PrismaClient } = require(path.join(backendDir, 'node_modules/@prisma/cli
     };
     time_slots: {
       count: (args?: unknown) => Promise<number>;
+      create: (args: unknown) => Promise<{ id: string }>;
       createMany: (args: unknown) => Promise<unknown>;
       findFirst: (args: unknown) => Promise<{ id: string } | null>;
+      deleteMany: (args: unknown) => Promise<unknown>;
     };
     bookings: {
       findFirst: (args: unknown) => Promise<{ id: string; status: string; check_in_at: Date | null } | null>;
@@ -182,6 +184,7 @@ export const CY_FACILITIES = {
 
 const CY_USER_IDS = Object.values(CY_USERS).map((u) => u.id);
 const CY_FACILITY_IDS = Object.values(CY_FACILITIES).map((f) => f.id);
+const CY_CHECKIN_SLOT_ID = '5c000001-aaaa-4b00-8000-000000000001';
 // Demo-only bcryptjs hash (cost 10) pentru parola "test123"
 const CY_PASSWORD_HASH = '$2b$10$K91DqN9VLF.OsJ.ZouA6tu90w6gzIJ2YKIZUSdIVoJA6c.MDGI1TC';
 
@@ -232,6 +235,9 @@ const clearOperationalData = async (prisma: CypressPrisma) => {
         { time_slots: { facility_id: { in: CY_FACILITY_IDS } } },
       ],
     },
+  });
+  await prisma.time_slots.deleteMany({
+    where: { id: CY_CHECKIN_SLOT_ID },
   });
   await prisma.users.updateMany({
     where: { id: { in: CY_USER_IDS } },
@@ -434,6 +440,100 @@ export default defineConfig({
               pinCode,
               bookingDate: dateStr,
               hour,
+            };
+          });
+        },
+
+        seedCheckInWindowBooking(
+          args: { userId?: string; facilityId?: string } = {},
+        ) {
+          return runWithPrisma(async (prisma) => {
+            const userId = args.userId ?? CY_USERS.student3.id;
+            const facilityId = args.facilityId ?? CY_FACILITIES.exclusive.id;
+
+            const parts = new Intl.DateTimeFormat('en-CA', {
+              timeZone: 'Europe/Bucharest',
+              year: 'numeric',
+              month: '2-digit',
+              day: '2-digit',
+              hour: '2-digit',
+              minute: '2-digit',
+              hourCycle: 'h23',
+            }).formatToParts(new Date());
+            const get = (type: Intl.DateTimeFormatPartTypes) =>
+              parts.find((p) => p.type === type)?.value ?? '00';
+            const dateStr = `${get('year')}-${get('month')}-${get('day')}`;
+            const hourNum = Number(get('hour'));
+            let minuteNum = Number(get('minute'));
+            if (hourNum === 23 && minuteNum >= 59) {
+              minuteNum = 58;
+            }
+            const startHH = String(hourNum).padStart(2, '0');
+            const startMM = String(minuteNum).padStart(2, '0');
+            const endTimeStr =
+              hourNum === 23
+                ? '23:59:00'
+                : `${String(hourNum + 1).padStart(2, '0')}:${startMM}:00`;
+            const startTimeStr = `${startHH}:${startMM}:00`;
+
+            const bookingDate = new Date(`${dateStr}T00:00:00.000Z`);
+            const dayOfWeek = bookingDate.getUTCDay() || 7;
+            const startTime = new Date(`1970-01-01T${startTimeStr}.000Z`);
+            const endTime = new Date(`1970-01-01T${endTimeStr}.000Z`);
+
+            let slot = await prisma.time_slots.findFirst({
+              where: {
+                facility_id: facilityId,
+                day_of_week: dayOfWeek,
+                start_time: startTime,
+              },
+            });
+            if (!slot) {
+              await prisma.bookings.deleteMany({ where: { slot_id: CY_CHECKIN_SLOT_ID } });
+              await prisma.time_slots.deleteMany({ where: { id: CY_CHECKIN_SLOT_ID } });
+              slot = await prisma.time_slots.create({
+                data: {
+                  id: CY_CHECKIN_SLOT_ID,
+                  facility_id: facilityId,
+                  day_of_week: dayOfWeek,
+                  start_time: startTime,
+                  end_time: endTime,
+                },
+              });
+            }
+
+            await prisma.bookings.deleteMany({
+              where: { user_id: userId, slot_id: slot.id, booking_date: bookingDate },
+            });
+
+            let pinCode = '8801';
+            for (let candidate = 8800; candidate <= 9399; candidate += 1) {
+              const p = String(candidate);
+              const exists = await prisma.bookings.findFirst({
+                where: { pin_code: p, status: 'CONFIRMED' },
+                select: { id: true },
+              });
+              if (!exists) {
+                pinCode = p;
+                break;
+              }
+            }
+
+            const created = await prisma.bookings.create({
+              data: {
+                user_id: userId,
+                slot_id: slot.id,
+                booking_date: bookingDate,
+                status: 'CONFIRMED',
+                pin_code: pinCode,
+              },
+            });
+
+            return {
+              bookingId: created.id,
+              pinCode,
+              bookingDate: dateStr,
+              hour: `${startHH}:${startMM}`,
             };
           });
         },

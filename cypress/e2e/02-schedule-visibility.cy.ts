@@ -1,4 +1,4 @@
-import { CY_FACILITIES, CY_USERS, DAYS, REAL_ACCOUNTS } from '../support/testConstants';
+import { CY_FACILITIES, CY_USERS, DAYS, getDateForWeekday, REAL_ACCOUNTS } from '../support/testConstants';
 
 describe('Vizualizare Orar & Restrângere Rezervare pe Roluri (Testiny TC-67, TC-68, TC-82 – TC-85)', () => {
   before(() => {
@@ -20,8 +20,16 @@ describe('Vizualizare Orar & Restrângere Rezervare pe Roluri (Testiny TC-67, TC
     cy.selectFacility(CY_FACILITIES.exclusive.name);
   };
 
+  const ensureFutureSlotVisible = () => {
+    const now = new Date();
+    if (now.getDay() === 0 && now.getHours() >= 20) {
+      cy.goToNextWeek();
+    }
+  };
+
   it('[TC-85] Vizualizarea în timp real fără a fi autentificat (guest) al orarului tuturor facilităților', () => {
     assertAllFacilitiesVisible();
+    ensureFutureSlotVisible();
     cy.contains('tbody td button', 'Rezervă').first().click();
     cy.get('[role="alert"]').should('contain.text', 'Autentifică-te mai întâi cu contul USV.');
     cy.get('[role="dialog"]').should('not.exist');
@@ -45,6 +53,7 @@ describe('Vizualizare Orar & Restrângere Rezervare pe Roluri (Testiny TC-67, TC
   it('[TC-67] Deny rezervare facilitate pe un interval de timp – profesor', () => {
     cy.loginAs(CY_USERS.prof1.email);
     cy.selectFacility('Teren Sintetic Fotbal 2');
+    ensureFutureSlotVisible();
     cy.contains('tbody td button', 'Rezervă').first().click();
 
     cy.get('[role="alert"]')
@@ -57,6 +66,7 @@ describe('Vizualizare Orar & Restrângere Rezervare pe Roluri (Testiny TC-67, TC
   it('[TC-68] Deny rezervare facilitate pe un interval de timp – admin', () => {
     cy.loginAs(CY_USERS.admin.email);
     cy.selectFacility('Teren Sintetic Fotbal 2');
+    ensureFutureSlotVisible();
     cy.contains('tbody td button', 'Rezervă').first().click();
 
     cy.get('[role="alert"]')
@@ -64,5 +74,29 @@ describe('Vizualizare Orar & Restrângere Rezervare pe Roluri (Testiny TC-67, TC
       .and('contain.text', 'Doar studenții pot crea rezervări sau intra în lista de așteptare.');
     cy.get('[role="dialog"]').should('not.exist');
     cy.contains('tbody td button', 'Rezervă').should('exist');
+  });
+
+  it('[BUG-1, KAN-19] Datele săptămânii sunt ordonate Luni–Duminică și navigarea între săptămâni funcționează', () => {
+    cy.selectFacility(CY_FACILITIES.exclusive.name);
+
+    const readHeaderDates = () =>
+      cy.get('thead th span.block').then(($spans) =>
+        Array.from($spans, (el) => el.textContent?.trim() ?? ''),
+      );
+
+    readHeaderDates().then((dates) => {
+      expect(dates).to.have.length(7);
+      expect(dates).to.deep.eq(DAYS.map((_, idx) => getDateForWeekday(idx, 0)));
+      for (let i = 1; i < dates.length; i += 1) {
+        expect(dates[i] > dates[i - 1], `${dates[i]} > ${dates[i - 1]}`).to.eq(true);
+      }
+    });
+
+    cy.goToNextWeek();
+    readHeaderDates().should('deep.eq', DAYS.map((_, idx) => getDateForWeekday(idx, 1)));
+
+    cy.get('button[title="Revino la săptămâna curentă"]').click();
+    cy.contains('Se încarcă orarul din baza de date…').should('not.exist');
+    readHeaderDates().should('deep.eq', DAYS.map((_, idx) => getDateForWeekday(idx, 0)));
   });
 });

@@ -100,6 +100,7 @@ describe('Playground & Test Personalizabil (Mod Interactiv / Custom Data)', () =
       cy.visit('/');
       cy.loginAs(scenario.studentEmail);
       cy.selectFacility(scenario.facilityName);
+      cy.goToTomorrowWeekIfNeeded();
 
       // Dacă rulezi în Chrome/Edge (ex. --browser edge) și setezi "pauseForManualControl": true în custom-scenario.json,
       // Cypress pune pauză aici și îți lasă control complet în aplicație până apeși Resume.
