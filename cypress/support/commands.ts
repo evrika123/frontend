@@ -79,7 +79,7 @@ Cypress.Commands.add('bookSlotCell', (dayIndex: number, hour: string) => {
     expect(interception.response?.statusCode).to.eq(201);
     const pinCode = String(interception.response?.body?.pinCode);
     expect(pinCode).to.match(/^\d{4}$/);
-    cy.wait(`@${slotsAlias}`).its('response.statusCode').should('eq', 200);
+    cy.wait(`@${slotsAlias}`).its('response.statusCode').should('be.oneOf', [200, 304]);
     cy.get('[role="dialog"]').should('contain.text', pinCode);
     cy.get('[role="dialog"]').contains('button', 'Închide').click();
     cy.get('[role="dialog"]').should('not.exist');

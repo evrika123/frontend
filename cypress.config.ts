@@ -54,6 +54,11 @@ const { PrismaClient } = require(path.join(backendDir, 'node_modules/@prisma/cli
 
 dotenv.config({ path: path.join(backendDir, '.env') });
 
+const { beforeRunHook, afterRunHook } = require('cypress-mochawesome-reporter/lib') as {
+  beforeRunHook: (details: unknown) => Promise<void>;
+  afterRunHook: () => Promise<void>;
+};
+
 const buildDatabaseUrl = (): string | undefined => {
   const raw = process.env.DATABASE_URL;
   if (!raw) return undefined;
@@ -309,6 +314,14 @@ const cleanupFixturesImpl = async (): Promise<void> => {
 };
 
 export default defineConfig({
+  reporter: 'cypress-mochawesome-reporter',
+  reporterOptions: {
+    charts: true,
+    reportPageTitle: 'Campus Sports Booking USV – Raport E2E Cypress',
+    embeddedScreenshots: true,
+    inlineAssets: true,
+    saveAllAttempts: false,
+  },
   e2e: {
     baseUrl: 'http://localhost:5173',
     viewportWidth: 1280,
@@ -318,8 +331,16 @@ export default defineConfig({
     video: false,
     screenshotOnRunFailure: true,
     setupNodeEvents(on) {
+      on('before:run', async (details) => {
+        await beforeRunHook(details);
+      });
+
       on('after:run', async () => {
-        await cleanupFixturesImpl();
+        try {
+          await cleanupFixturesImpl();
+        } finally {
+          await afterRunHook();
+        }
       });
 
       on('task', {
