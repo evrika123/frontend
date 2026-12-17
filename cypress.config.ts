@@ -182,6 +182,8 @@ export const CY_FACILITIES = {
 
 const CY_USER_IDS = Object.values(CY_USERS).map((u) => u.id);
 const CY_FACILITY_IDS = Object.values(CY_FACILITIES).map((f) => f.id);
+// Demo-only bcryptjs hash (cost 10) pentru parola "test123"
+const CY_PASSWORD_HASH = '$2b$10$K91DqN9VLF.OsJ.ZouA6tu90w6gzIJ2YKIZUSdIVoJA6c.MDGI1TC';
 
 const buildDefaultSlots = (facilityId: string) => {
   const rows: Array<{
@@ -243,6 +245,7 @@ const ensureSeedData = async (prisma: CypressPrisma) => {
       where: { id: u.id },
       update: {
         email: u.email,
+        password_hash: CY_PASSWORD_HASH,
         full_name: u.fullName,
         role: u.role,
         is_suspended_until: null,
@@ -250,7 +253,7 @@ const ensureSeedData = async (prisma: CypressPrisma) => {
       create: {
         id: u.id,
         email: u.email,
-        password_hash: '$2a$12$cypressTestHash000000000000000000',
+        password_hash: CY_PASSWORD_HASH,
         full_name: u.fullName,
         role: u.role,
         registration_number: u.reg,
@@ -284,7 +287,9 @@ const ensureSeedData = async (prisma: CypressPrisma) => {
 };
 
 const hasCompleteSeedData = async (prisma: CypressPrisma): Promise<boolean> => {
-  const usersCount = await prisma.users.count({ where: { id: { in: CY_USER_IDS } } });
+  const usersCount = await prisma.users.count({
+    where: { id: { in: CY_USER_IDS }, password_hash: CY_PASSWORD_HASH },
+  });
   if (usersCount < CY_USER_IDS.length) return false;
   const facilitiesCount = await prisma.facility.count({ where: { id: { in: CY_FACILITY_IDS } } });
   if (facilitiesCount < CY_FACILITY_IDS.length) return false;

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import axios from 'axios';
 import { CalendarDays, Settings, ShieldAlert, Ticket } from 'lucide-react';
 import { getAcademicBlocks, getBookings, getPenalties, getWaitlistEntries } from './api/bookingClient';
-import { setAuthToken } from './api/client';
+import { apiClient, setAuthToken } from './api/client';
 import { fetchFacilities } from './api/facilitiesApi';
 import { AuthBar } from './components/AuthBar';
 import { CheckInAndAdminPanel } from './components/CheckInAndAdminPanel';
@@ -19,9 +20,35 @@ import type { Facility } from './types/facility';
 
 type Tab = 'GRID' | 'MY_BOOKINGS' | 'CHECKIN' | 'ADMIN';
 
+const SESSION_STORAGE_KEY = 'csb_usv_session';
+
+const loadStoredSession = (): UserSession | null => {
+  try {
+    const raw = window.sessionStorage.getItem(SESSION_STORAGE_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<UserSession>;
+    if (
+      typeof parsed.id === 'string' &&
+      typeof parsed.email === 'string' &&
+      typeof parsed.fullName === 'string' &&
+      (parsed.role === 'STUDENT' || parsed.role === 'PROFESSOR' || parsed.role === 'ADMIN') &&
+      typeof parsed.token === 'string' &&
+      parsed.token.length > 0
+    ) {
+      const session = parsed as UserSession;
+      setAuthToken(session.token);
+      return session;
+    }
+    window.sessionStorage.removeItem(SESSION_STORAGE_KEY);
+    return null;
+  } catch {
+    return null;
+  }
+};
+
 export default function App() {
   const [tab, setTab] = useState<Tab>('GRID');
-  const [user, setUser] = useState<UserSession | null>(null);
+  const [user, setUser] = useState<UserSession | null>(() => loadStoredSession());
 
   const [facilities, setFacilities] = useState<Facility[]>([]);
   const [bookings, setBookings] = useState<BookingRecord[]>([]);
@@ -41,7 +68,10 @@ export default function App() {
       setWaitlist(w);
       setPenalties(p);
       setBlocks(ab);
-    } catch {
+    } catch (error) {
+      if (axios.isAxiosError(error) && error.response?.status === 401 && user) {
+        return;
+      }
       alert('Eroare la conectarea cu backend-ul (port 5000).');
     } finally {
       setLoading(false);
@@ -63,7 +93,10 @@ export default function App() {
           setPenalties(p);
           setBlocks(ab);
         }
-      } catch {
+      } catch (error) {
+        if (axios.isAxiosError(error) && error.response?.status === 401 && user) {
+          return;
+        }
         if (!ignore) alert('Eroare la conectarea cu backend-ul.');
       } finally {
         if (!ignore) setLoading(false);
@@ -77,17 +110,47 @@ export default function App() {
 
   const handleLogin = (session: UserSession) => {
     setAuthToken(session.token);
+    try {
+      window.sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(session));
+    } catch {
+      // sessionStorage indisponibil; sesiunea rămâne activă în memorie
+    }
     setUser(session);
   };
 
-  const handleLogout = () => {
+  const handleLogout = useCallback(() => {
     setAuthToken(null);
+    try {
+      window.sessionStorage.removeItem(SESSION_STORAGE_KEY);
+    } catch {
+      // ignore storage errors
+    }
     setUser(null);
     setTab('GRID');
     setBookings([]);
     setWaitlist([]);
     setPenalties([]);
-  };
+  }, []);
+
+  useEffect(() => {
+    const interceptorId = apiClient.interceptors.response.use(
+      (response) => response,
+      (error: unknown) => {
+        if (
+          axios.isAxiosError(error) &&
+          error.response?.status === 401 &&
+          user &&
+          !error.config?.url?.includes('/auth/login')
+        ) {
+          handleLogout();
+        }
+        return Promise.reject(error);
+      },
+    );
+    return () => {
+      apiClient.interceptors.response.eject(interceptorId);
+    };
+  }, [user, handleLogout]);
 
   const navItems: { id: Tab; label: string; icon: ReactNode }[] = [
     { id: 'GRID', label: 'Calendar Orar', icon: <CalendarDays className="h-4 w-4" /> },

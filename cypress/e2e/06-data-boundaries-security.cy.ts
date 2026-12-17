@@ -2,6 +2,7 @@ import {
   API_BASE,
   CY_FACILITIES,
   CY_USERS,
+  DEMO_PASSWORD,
   getTodayInfo,
   getTomorrowInfo,
 } from '../support/testConstants';
@@ -181,6 +182,7 @@ describe('Testuri Extinse de Date, Limite, Concurență, Penalizări și Securit
         cy.logout();
         cy.intercept('POST', `${API_BASE}/auth/login`).as('blockedLogin');
         cy.get('input[type="email"]').clear().type(CY_USERS.student1.email);
+        cy.get('input[type="password"]').clear().type(DEMO_PASSWORD);
         cy.contains('button[type="submit"]', 'Conectare').click();
         cy.wait('@blockedLogin').its('response.statusCode').should('eq', 403);
         cy.get('[role="alert"]').should('contain.text', 'Cont suspendat temporar');
