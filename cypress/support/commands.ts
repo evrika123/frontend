@@ -1,4 +1,4 @@
-import { API_BASE, DEMO_PASSWORD } from './testConstants';
+import { API_BASE, DEMO_PASSWORD, getTomorrowInfo } from './testConstants';
 
 let requestSeq = 0;
 
@@ -9,6 +9,8 @@ declare global {
       loginAs(email: string, password?: string): Chainable<void>;
       logout(): Chainable<void>;
       selectFacility(name: string): Chainable<void>;
+      goToNextWeek(): Chainable<void>;
+      goToTomorrowWeekIfNeeded(): Chainable<void>;
       switchTab(label: string): Chainable<void>;
       getAuthToken(email: string, password?: string): Chainable<string>;
       bookSlotCell(dayIndex: number, hour: string): Chainable<string>;
@@ -46,6 +48,27 @@ Cypress.Commands.add('selectFacility', (name: string) => {
     });
   cy.contains('Se încarcă orarul din baza de date…').should('not.exist');
   cy.get('tbody tr').should('have.length.greaterThan', 0);
+});
+
+Cypress.Commands.add('goToNextWeek', () => {
+  requestSeq += 1;
+  const alias = `nextWeekSlots_${requestSeq}`;
+  cy.intercept('GET', `${API_BASE}/facilities/*/weekly-slots*`).as(alias);
+  cy.get('button[aria-label="Săptămâna următoare"]').click();
+  cy.wait(`@${alias}`).its('response.statusCode').should('be.oneOf', [200, 304]);
+  cy.contains('Se încarcă orarul din baza de date…').should('not.exist');
+  cy.get('tbody tr').should('have.length.greaterThan', 0);
+});
+
+Cypress.Commands.add('goToTomorrowWeekIfNeeded', () => {
+  if (!getTomorrowInfo().isNextWeek) return;
+  cy.get('button[title="Revino la săptămâna curentă"]')
+    .invoke('text')
+    .then((label) => {
+      if (label.includes('Săpt. curentă')) {
+        cy.goToNextWeek();
+      }
+    });
 });
 
 Cypress.Commands.add('switchTab', (label: string) => {

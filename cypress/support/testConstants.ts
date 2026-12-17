@@ -55,32 +55,41 @@ export const REAL_ACCOUNTS = {
 
 export const DAYS = ['Luni', 'Marți', 'Miercuri', 'Joi', 'Vineri', 'Sâmbătă', 'Duminică'] as const;
 
-export const getDateForWeekday = (dayIndex: number, from = new Date()): string => {
-  const date = new Date(from);
-  const mondayBasedToday = (date.getDay() + 6) % 7;
-  const daysUntil = (dayIndex - mondayBasedToday + 7) % 7;
-  date.setDate(date.getDate() + daysUntil);
+const formatLocalIsoDate = (date: Date): string => {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, '0');
   const day = String(date.getDate()).padStart(2, '0');
   return `${year}-${month}-${day}`;
 };
 
+export const getDateForWeekday = (dayIndex: number, weekOffset = 0, from = new Date()): string => {
+  const date = new Date(from.getFullYear(), from.getMonth(), from.getDate());
+  const mondayBasedToday = (date.getDay() + 6) % 7;
+  date.setDate(date.getDate() - mondayBasedToday + weekOffset * 7 + dayIndex);
+  return formatLocalIsoDate(date);
+};
+
 export const getTodayInfo = () => {
-  const dayIndex = (new Date().getDay() + 6) % 7;
+  const now = new Date();
+  const dayIndex = (now.getDay() + 6) % 7;
   return {
     dayIndex,
     dayName: DAYS[dayIndex],
-    dateStr: getDateForWeekday(dayIndex),
+    dateStr: getDateForWeekday(dayIndex, 0, now),
   };
 };
 
 export const getTomorrowInfo = () => {
-  const dayIndex = ((new Date().getDay() + 6) % 7 + 1) % 7;
+  const now = new Date();
+  const todayDayIndex = (now.getDay() + 6) % 7;
+  const isNextWeek = todayDayIndex === 6;
+  const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+  const dayIndex = (tomorrow.getDay() + 6) % 7;
   return {
     dayIndex,
     dayName: DAYS[dayIndex],
-    dateStr: getDateForWeekday(dayIndex),
+    dateStr: formatLocalIsoDate(tomorrow),
+    isNextWeek,
   };
 };
 

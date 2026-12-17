@@ -62,6 +62,10 @@ export const joinWaitlist = async (
   return response.data;
 };
 
+export const leaveWaitlist = async (entryId: string): Promise<void> => {
+  await apiClient.delete(`/waitlist/${entryId}`);
+};
+
 export const cancelBooking = async (bookingId: string): Promise<void> => {
   await apiClient.patch(`/bookings/${bookingId}/cancel`);
 };
