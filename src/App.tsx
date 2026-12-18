@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { CalendarDays, Settings, ShieldAlert, Ticket } from 'lucide-react';
+import { BarChart3, CalendarDays, Settings, ShieldAlert, Ticket } from 'lucide-react';
 import { getAcademicBlocks, getBookings, getPenalties, getWaitlistEntries } from './api/bookingClient';
 import { setAuthToken } from './api/client';
 import { fetchFacilities } from './api/facilitiesApi';
@@ -7,6 +7,7 @@ import { AuthBar } from './components/AuthBar';
 import { CheckInAndAdminPanel } from './components/CheckInAndAdminPanel';
 import { FacilityAdminPanel } from './components/FacilityAdminPanel';
 import { MyBookingsPanel } from './components/MyBookingsPanel';
+import { StatsPanel } from './components/StatsPanel';
 import { WeeklyGrid } from './components/WeeklyGrid';
 import type {
   AcademicBlockRecord,
@@ -17,7 +18,7 @@ import type {
 } from './types/booking';
 import type { Facility } from './types/facility';
 
-type Tab = 'GRID' | 'MY_BOOKINGS' | 'CHECKIN' | 'ADMIN';
+type Tab = 'GRID' | 'MY_BOOKINGS' | 'CHECKIN' | 'ADMIN' | 'STATS';
 
 export default function App() {
   const [tab, setTab] = useState<Tab>('GRID');
@@ -98,6 +99,9 @@ export default function App() {
     ...(user?.role === 'ADMIN'
       ? [{ id: 'ADMIN' as const, label: 'Facilități', icon: <Settings className="h-4 w-4" /> }]
       : []),
+    ...(user?.role === 'ADMIN'
+      ? [{ id: 'STATS' as const, label: 'Statistici', icon: <BarChart3 className="h-4 w-4" /> }]
+      : []),
   ];
 
   return (
@@ -169,6 +173,7 @@ export default function App() {
         {tab === 'ADMIN' && user?.role === 'ADMIN' && (
           <FacilityAdminPanel facilities={facilities} loading={loading} onDataChanged={loadAll} />
         )}
+        {tab === 'STATS' && user?.role === 'ADMIN' && <StatsPanel />}
       </div>
     </div>
   );

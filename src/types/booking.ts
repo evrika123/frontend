@@ -27,6 +27,7 @@ export interface BookingRecord {
   bookingDate: string;
   status: BookingStatus;
   pinCode: string;
+  qrPayload?: string | null;
   checkInAt?: string | null;
   createdAt: string;
 }
@@ -64,4 +65,43 @@ export interface AcademicBlockRecord {
   courseName: string;
   startDate: string;
   endDate: string;
+}
+
+export interface StatsOverview {
+  period: {
+    from: string;
+    to: string;
+    days: number;
+  };
+  totals: {
+    totalBookings: number;
+    confirmed: number;
+    checkedIn: number;
+    completed: number;
+    noShow: number;
+    cancelledStudent: number;
+    cancelledAdmin: number;
+    activePenalties: number;
+    suspendedUsers: number;
+    maintenanceBlocks: number;
+  };
+  noShowRatePercent: number;
+  byFacility: Array<{
+    facilityId: string;
+    name: string;
+    type: string;
+    totalBookings: number;
+    utilizedBookings: number;
+    noShowCount: number;
+    totalCapacitySlots: number;
+    occupancyRatePercent: number;
+  }>;
+  hourlyDistribution: Array<{
+    hour: string;
+    count: number;
+  }>;
+  peakHours: Array<{
+    hour: string;
+    count: number;
+  }>;
 }

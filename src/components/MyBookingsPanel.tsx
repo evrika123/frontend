@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Ban, KeyRound, ListOrdered } from 'lucide-react';
+import { QRCodeSVG } from 'qrcode.react';
 import { cancelBooking } from '../api/bookingClient';
 import { getApiErrorMessage } from '../api/client';
 import { DAYS } from '../constants/schedule';
@@ -45,6 +46,8 @@ export const MyBookingsPanel = ({
   onDataChanged,
 }: MyBookingsPanelProps) => {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [visibleQrBookingId, setVisibleQrBookingId] = useState<string | null>(null);
+  const [copiedQrBookingId, setCopiedQrBookingId] = useState<string | null>(null);
 
   if (!currentUser) {
     return (
@@ -76,6 +79,15 @@ export const MyBookingsPanel = ({
       await onDataChanged();
     } catch (error) {
       setErrorMessage(getApiErrorMessage(error, 'Eroare la anularea rezervării.'));
+    }
+  };
+
+  const handleCopyQrPayload = async (bookingId: string, payload: string) => {
+    try {
+      await navigator.clipboard.writeText(payload);
+      setCopiedQrBookingId(bookingId);
+    } catch (error) {
+      setErrorMessage(getApiErrorMessage(error, 'Nu s-a putut copia codul QR.'));
     }
   };
 
@@ -115,38 +127,67 @@ export const MyBookingsPanel = ({
           <p className="p-8 text-center text-sm text-[#86868B]">Nu există rezervări înregistrate.</p>
         ) : (
           <div className="divide-y divide-black/[0.04]">
-            {myBookings.map((booking) => (
-              <div key={booking.id} className="flex flex-wrap items-center justify-between gap-3 px-6 py-4">
-                <div>
-                  <p className="text-sm font-semibold text-[#1D1D1F]">
-                    {booking.facilityName}
-                    {isAdmin && <span className="ml-2 text-xs font-normal text-[#6E6E73]">· {booking.userName}</span>}
-                  </p>
-                  <p className="text-xs text-[#86868B]">
-                    {booking.bookingDate} · {DAYS[booking.dayIndex]}, ora {booking.hour}
-                  </p>
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
-                  {booking.status === 'CONFIRMED' && (
-                    <span className="inline-flex items-center gap-1 rounded-full bg-[#0071E3]/10 px-2.5 py-1 text-xs font-medium text-[#0071E3]">
-                      <KeyRound className="h-3 w-3" /> PIN: {booking.pinCode}
+            {myBookings.map((booking) => {
+              const qrPayload = booking.qrPayload ?? `CSB-USV:${booking.id}:${booking.pinCode}`;
+              const isQrVisible = visibleQrBookingId === booking.id;
+              return (
+                <div key={booking.id} className="flex flex-wrap items-center justify-between gap-3 px-6 py-4">
+                  <div>
+                    <p className="text-sm font-semibold text-[#1D1D1F]">
+                      {booking.facilityName}
+                      {isAdmin && <span className="ml-2 text-xs font-normal text-[#6E6E73]">· {booking.userName}</span>}
+                    </p>
+                    <p className="text-xs text-[#86868B]">
+                      {booking.bookingDate} · {DAYS[booking.dayIndex]}, ora {booking.hour}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {booking.status === 'CONFIRMED' && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-[#0071E3]/10 px-2.5 py-1 text-xs font-medium text-[#0071E3]">
+                        <KeyRound className="h-3 w-3" /> PIN: {booking.pinCode}
+                      </span>
+                    )}
+                    <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${STATUS_CLASS[booking.status]}`}>
+                      {STATUS_LABEL[booking.status]}
                     </span>
-                  )}
-                  <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${STATUS_CLASS[booking.status]}`}>
-                    {STATUS_LABEL[booking.status]}
-                  </span>
-                  {booking.status === 'CONFIRMED' && (
-                    <button
-                      type="button"
-                      onClick={() => void handleCancel(booking.id)}
-                      className="inline-flex items-center gap-1 rounded-lg border border-[#FF3B30]/20 px-2.5 py-1 text-xs text-[#C92A20] hover:bg-[#FF3B30]/[0.06]"
-                    >
-                      <Ban className="h-3.5 w-3.5" /> Anulează
-                    </button>
+                    {booking.status === 'CONFIRMED' && (
+                      <>
+                        <button
+                          type="button"
+                          aria-expanded={isQrVisible}
+                          onClick={() => setVisibleQrBookingId(isQrVisible ? null : booking.id)}
+                          className="rounded-lg border border-[#0071E3]/20 px-2.5 py-1 text-xs font-medium text-[#0071E3] hover:bg-[#0071E3]/[0.06]"
+                        >
+                          {isQrVisible ? 'Ascunde QR' : 'Arată QR'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void handleCancel(booking.id)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-[#FF3B30]/20 px-2.5 py-1 text-xs text-[#C92A20] hover:bg-[#FF3B30]/[0.06]"
+                        >
+                          <Ban className="h-3.5 w-3.5" /> Anulează
+                        </button>
+                      </>
+                    )}
+                  </div>
+                  {booking.status === 'CONFIRMED' && isQrVisible && (
+                    <div className="flex w-full flex-col items-center gap-3 rounded-xl border border-black/[0.06] bg-[#FAFAFC] p-4 sm:flex-row">
+                      <QRCodeSVG value={qrPayload} size={120} />
+                      <div className="min-w-0 flex-1 text-center sm:text-left">
+                        <p className="break-all font-mono text-xs text-[#48484A]">{qrPayload}</p>
+                        <button
+                          type="button"
+                          onClick={() => void handleCopyQrPayload(booking.id, qrPayload)}
+                          className="mt-2 rounded-lg border border-black/[0.08] bg-white px-2.5 py-1 text-xs font-medium text-[#48484A] hover:bg-[#F5F5F7]"
+                        >
+                          {copiedQrBookingId === booking.id ? 'Copiat' : 'Copiază'}
+                        </button>
+                      </div>
+                    </div>
                   )}
                 </div>
-              </div>
-            ))}
+              );
+            })}
           </div>
         )}
       </section>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { CalendarOff, CheckCircle2, KeyRound, Plus, TimerOff, Trash2 } from 'lucide-react';
 import {
+  checkInWithQr,
   checkInWithPin,
   createAcademicBlock,
   deleteAcademicBlock,
@@ -30,6 +31,7 @@ export const CheckInAndAdminPanel = ({
   onDataChanged,
 }: CheckInAndAdminPanelProps) => {
   const [pinInput, setPinInput] = useState('');
+  const [qrInput, setQrInput] = useState('');
   const [pinFeedback, setPinFeedback] = useState<{ ok: boolean; text: string } | null>(null);
 
   const [facilityId, setFacilityId] = useState(facilities[0]?.id || '');
@@ -80,6 +82,18 @@ export const CheckInAndAdminPanel = ({
       await onDataChanged();
     } catch (err) {
       setPinFeedback({ ok: false, text: getApiErrorMessage(err, 'PIN invalid.') });
+    }
+  };
+
+  const handleQrVerify = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      const res = await checkInWithQr(qrInput);
+      setPinFeedback({ ok: true, text: `Validat: ${res.userName} (${res.facilityName}, ${res.hour})` });
+      setQrInput('');
+      await onDataChanged();
+    } catch (error) {
+      setPinFeedback({ ok: false, text: getApiErrorMessage(error, 'Codul QR nu a putut fi validat.') });
     }
   };
 
@@ -144,6 +158,28 @@ export const CheckInAndAdminPanel = ({
             {pinFeedback.text}
           </p>
         )}
+
+        <form onSubmit={handleQrVerify} className="mt-4 border-t border-black/[0.06] pt-4">
+          <label className="mb-2 block text-xs font-semibold uppercase tracking-wider text-[#86868B]">
+            Validare rapidă cod QR (paste/scanner)
+          </label>
+          <div className="flex flex-wrap items-center gap-3">
+            <input
+              type="text"
+              value={qrInput}
+              onChange={(e) => setQrInput(e.target.value)}
+              placeholder="Scanează sau lipește codul QR"
+              className="min-w-64 flex-1 rounded-xl border border-black/[0.08] bg-[#F5F5F7] px-3.5 py-2 font-mono text-xs text-[#1D1D1F] transition focus:bg-white focus:border-[#0071E3] focus:ring-4 focus:ring-[#0071E3]/10 focus:outline-none"
+              required
+            />
+            <button
+              type="submit"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#0071E3]/20 bg-[#0071E3]/[0.06] px-4 py-2 text-xs font-medium text-[#0071E3] transition hover:bg-[#0071E3]/[0.12]"
+            >
+              Validează cod QR
+            </button>
+          </div>
+        </form>
 
         <div className="mt-5 border-t border-black/[0.06] pt-4">
           <p className="mb-2 text-xs font-semibold uppercase tracking-wider text-[#86868B]">

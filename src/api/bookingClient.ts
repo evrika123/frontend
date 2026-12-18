@@ -3,6 +3,7 @@ import type {
   AcademicBlockRecord,
   BookingRecord,
   PenaltyRecord,
+  StatsOverview,
   UserSession,
   WaitlistRecord,
 } from '../types/booking';
@@ -71,6 +72,41 @@ export const checkInWithPin = async (pinCode: string): Promise<BookingRecord> =>
     pinCode: pinCode.trim(),
   });
   return response.data;
+};
+
+export const checkInWithQr = async (qrPayload: string): Promise<BookingRecord> => {
+  const response = await apiClient.post<BookingRecord>('/bookings/check-in', {
+    qrPayload: qrPayload.trim(),
+  });
+  return response.data;
+};
+
+export const getStatsOverview = async (from?: string, to?: string): Promise<StatsOverview> => {
+  const response = await apiClient.get<StatsOverview>('/stats/overview', {
+    params: {
+      ...(from ? { from } : {}),
+      ...(to ? { to } : {}),
+    },
+  });
+  return response.data;
+};
+
+export const downloadStatsCsv = async (from?: string, to?: string): Promise<void> => {
+  const response = await apiClient.get<Blob>('/stats/export.csv', {
+    params: {
+      ...(from ? { from } : {}),
+      ...(to ? { to } : {}),
+    },
+    responseType: 'blob',
+  });
+  const objectUrl = window.URL.createObjectURL(response.data);
+  const downloadLink = document.createElement('a');
+  downloadLink.href = objectUrl;
+  downloadLink.download = 'campus-sports-stats.csv';
+  document.body.appendChild(downloadLink);
+  downloadLink.click();
+  downloadLink.remove();
+  window.setTimeout(() => window.URL.revokeObjectURL(objectUrl), 0);
 };
 
 export const triggerNoShowPenalty = async (bookingId: string): Promise<void> => {
