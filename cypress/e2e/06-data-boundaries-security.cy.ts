@@ -2,6 +2,7 @@ import {
   API_BASE,
   CY_FACILITIES,
   CY_USERS,
+  DEMO_PASSWORD,
   getTodayInfo,
   getTomorrowInfo,
 } from '../support/testConstants';
@@ -17,6 +18,7 @@ describe('Testuri Extinse de Date, Limite, Concurență, Penalizări și Securit
 
     cy.loginAs(CY_USERS.student1.email);
     cy.selectFacility(CY_FACILITIES.exclusive.name);
+    cy.goToTomorrowWeekIfNeeded();
 
     cy.bookSlotCell(tomorrow.dayIndex, '09:00');
     cy.bookSlotCell(tomorrow.dayIndex, '10:00');
@@ -39,6 +41,7 @@ describe('Testuri Extinse de Date, Limite, Concurență, Penalizări și Securit
 
     cy.switchTab('Calendar Orar');
     cy.selectFacility(CY_FACILITIES.exclusive.name);
+    cy.goToTomorrowWeekIfNeeded();
     cy.bookSlotCell(tomorrow.dayIndex, '11:00');
 
     cy.switchTab('Rezervările Mele');
@@ -50,6 +53,7 @@ describe('Testuri Extinse de Date, Limite, Concurență, Penalizări și Securit
 
     cy.loginAs(CY_USERS.student1.email);
     cy.selectFacility(CY_FACILITIES.concurrent.name);
+    cy.goToTomorrowWeekIfNeeded();
 
     cy.bookSlotCell(tomorrow.dayIndex, '14:00').then((firstPin) => {
       // Click pe slotul propriu din calendar afișează PIN-ul existent fără buton Confirmă
@@ -85,6 +89,7 @@ describe('Testuri Extinse de Date, Limite, Concurență, Penalizări și Securit
 
       cy.switchTab('Calendar Orar');
       cy.selectFacility(CY_FACILITIES.concurrent.name);
+      cy.goToTomorrowWeekIfNeeded();
       cy.bookSlotCell(tomorrow.dayIndex, '14:00').then((newPin) => {
         expect(newPin).to.match(/^\d{4}$/);
       });
@@ -97,12 +102,14 @@ describe('Testuri Extinse de Date, Limite, Concurență, Penalizări și Securit
     // Student 1 ocupă 1 din 2 locuri
     cy.loginAs(CY_USERS.student1.email);
     cy.selectFacility(CY_FACILITIES.concurrent.name);
+    cy.goToTomorrowWeekIfNeeded();
     cy.bookSlotCell(tomorrow.dayIndex, '15:00');
     cy.logout();
 
     // Student 2 vede 1/2 libere și ocupă al 2-lea loc
     cy.loginAs(CY_USERS.student2.email);
     cy.selectFacility(CY_FACILITIES.concurrent.name);
+    cy.goToTomorrowWeekIfNeeded();
     cy.contains('tbody tr', '15:00')
       .find('td')
       .eq(tomorrow.dayIndex + 1)
@@ -113,6 +120,7 @@ describe('Testuri Extinse de Date, Limite, Concurență, Penalizări și Securit
     // Student 3 vede slotul Ocupat și intră pe waitlist
     cy.loginAs(CY_USERS.student3.email);
     cy.selectFacility(CY_FACILITIES.concurrent.name);
+    cy.goToTomorrowWeekIfNeeded();
     cy.contains('tbody tr', '15:00')
       .find('td')
       .eq(tomorrow.dayIndex + 1)
@@ -181,6 +189,7 @@ describe('Testuri Extinse de Date, Limite, Concurență, Penalizări și Securit
         cy.logout();
         cy.intercept('POST', `${API_BASE}/auth/login`).as('blockedLogin');
         cy.get('input[type="email"]').clear().type(CY_USERS.student1.email);
+        cy.get('input[type="password"]').clear().type(DEMO_PASSWORD);
         cy.contains('button[type="submit"]', 'Conectare').click();
         cy.wait('@blockedLogin').its('response.statusCode').should('eq', 403);
         cy.get('[role="alert"]').should('contain.text', 'Cont suspendat temporar');
@@ -360,6 +369,7 @@ describe('Testuri Extinse de Date, Limite, Concurență, Penalizări și Securit
     // Student 1 rezervă mâine la 18:00
     cy.loginAs(CY_USERS.student1.email);
     cy.selectFacility(CY_FACILITIES.exclusive.name);
+    cy.goToTomorrowWeekIfNeeded();
     cy.bookSlotCell(tomorrow.dayIndex, '18:00');
     cy.logout();
 
@@ -476,6 +486,69 @@ describe('Testuri Extinse de Date, Limite, Concurență, Penalizări și Securit
               body: { pinCode: '1234' },
               failOnStatusCode: false,
             }).its('status').should('eq', 403);
+          });
+        });
+      });
+    });
+  });
+
+  it('[BUG-7] Părăsirea listei de așteptare (DELETE /api/v1/waitlist/:id) și renumerotarea pozițiilor FIFO', () => {
+    const tomorrow = getTomorrowInfo();
+
+    cy.getAuthToken(CY_USERS.student1.email).then((s1Token) => {
+      cy.getAuthToken(CY_USERS.student2.email).then((s2Token) => {
+        cy.getAuthToken(CY_USERS.student3.email).then((s3Token) => {
+          cy.request({
+            method: 'POST',
+            url: `${API_BASE}/bookings`,
+            headers: { Authorization: `Bearer ${s1Token}` },
+            body: { facilityId: CY_FACILITIES.exclusive.id, dayIndex: tomorrow.dayIndex, hour: '20:00', bookingDate: tomorrow.dateStr },
+          }).its('status').should('eq', 201);
+
+          cy.request<{ id: string; position: number }>({
+            method: 'POST',
+            url: `${API_BASE}/waitlist`,
+            headers: { Authorization: `Bearer ${s2Token}` },
+            body: { facilityId: CY_FACILITIES.exclusive.id, dayIndex: tomorrow.dayIndex, hour: '20:00', bookingDate: tomorrow.dateStr },
+          }).then((w2) => {
+            expect(w2.status).to.eq(201);
+            expect(w2.body.position).to.eq(1);
+
+            cy.request<{ id: string; position: number }>({
+              method: 'POST',
+              url: `${API_BASE}/waitlist`,
+              headers: { Authorization: `Bearer ${s3Token}` },
+              body: { facilityId: CY_FACILITIES.exclusive.id, dayIndex: tomorrow.dayIndex, hour: '20:00', bookingDate: tomorrow.dateStr },
+            }).then((w3) => {
+              expect(w3.status).to.eq(201);
+              expect(w3.body.position).to.eq(2);
+
+              // Student 3 nu poate șterge intrarea lui Student 2 -> 403
+              cy.request({
+                method: 'DELETE',
+                url: `${API_BASE}/waitlist/${w2.body.id}`,
+                headers: { Authorization: `Bearer ${s3Token}` },
+                failOnStatusCode: false,
+              }).its('status').should('eq', 403);
+
+              // Student 2 își părăsește propria intrare -> 204
+              cy.request({
+                method: 'DELETE',
+                url: `${API_BASE}/waitlist/${w2.body.id}`,
+                headers: { Authorization: `Bearer ${s2Token}` },
+              }).its('status').should('eq', 204);
+
+              // Student 3 a avansat pe poziția #1 în DB
+              cy.task('getDbVerification', {
+                facilityId: CY_FACILITIES.exclusive.id,
+                bookingDate: tomorrow.dateStr,
+              }).then((dbRes) => {
+                const result = dbRes as { waitlist: Array<{ id: string; position: number; status: string }> };
+                const waiting = result.waitlist.filter((w) => w.status === 'WAITING');
+                expect(waiting).to.have.length(1);
+                expect(waiting[0]).to.include({ id: w3.body.id, position: 1 });
+              });
+            });
           });
         });
       });

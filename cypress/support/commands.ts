@@ -1,4 +1,4 @@
-import { API_BASE } from './testConstants';
+import { API_BASE, DEMO_PASSWORD, getTomorrowInfo } from './testConstants';
 
 let requestSeq = 0;
 
@@ -6,23 +6,25 @@ declare global {
   // eslint-disable-next-line @typescript-eslint/no-namespace
   namespace Cypress {
     interface Chainable {
-      loginAs(email: string): Chainable<void>;
+      loginAs(email: string, password?: string): Chainable<void>;
       logout(): Chainable<void>;
       selectFacility(name: string): Chainable<void>;
+      goToNextWeek(): Chainable<void>;
+      goToTomorrowWeekIfNeeded(): Chainable<void>;
       switchTab(label: string): Chainable<void>;
-      getAuthToken(email: string): Chainable<string>;
+      getAuthToken(email: string, password?: string): Chainable<string>;
       bookSlotCell(dayIndex: number, hour: string): Chainable<string>;
       clickSlotCell(dayIndex: number, hour: string): Chainable<void>;
-      goToTomorrowWeekIfNeeded(): Chainable<void>;
     }
   }
 }
 
-Cypress.Commands.add('loginAs', (email: string) => {
+Cypress.Commands.add('loginAs', (email: string, password = DEMO_PASSWORD) => {
   requestSeq += 1;
   const alias = `loginReq_${requestSeq}`;
   cy.intercept('POST', `${API_BASE}/auth/login`).as(alias);
   cy.get('input[type="email"]').clear().type(email);
+  cy.get('input[type="password"]').clear().type(password);
   cy.contains('button[type="submit"]', 'Conectare').click();
   cy.wait(`@${alias}`).its('response.statusCode').should('eq', 200);
   cy.contains('button', 'Ieșire').should('be.visible');
@@ -48,13 +50,34 @@ Cypress.Commands.add('selectFacility', (name: string) => {
   cy.get('tbody tr').should('have.length.greaterThan', 0);
 });
 
+Cypress.Commands.add('goToNextWeek', () => {
+  requestSeq += 1;
+  const alias = `nextWeekSlots_${requestSeq}`;
+  cy.intercept('GET', `${API_BASE}/facilities/*/weekly-slots*`).as(alias);
+  cy.get('button[aria-label="Săptămâna următoare"]').click();
+  cy.wait(`@${alias}`).its('response.statusCode').should('be.oneOf', [200, 304]);
+  cy.contains('Se încarcă orarul din baza de date…').should('not.exist');
+  cy.get('tbody tr').should('have.length.greaterThan', 0);
+});
+
+Cypress.Commands.add('goToTomorrowWeekIfNeeded', () => {
+  if (!getTomorrowInfo().isNextWeek) return;
+  cy.get('button[title="Revino la săptămâna curentă"]')
+    .invoke('text')
+    .then((label) => {
+      if (label.includes('Săpt. curentă')) {
+        cy.goToNextWeek();
+      }
+    });
+});
+
 Cypress.Commands.add('switchTab', (label: string) => {
   cy.get('header nav').contains('button', label).click();
 });
 
-Cypress.Commands.add('getAuthToken', (email: string) => {
+Cypress.Commands.add('getAuthToken', (email: string, password = DEMO_PASSWORD) => {
   return cy
-    .request<{ token: string }>('POST', `${API_BASE}/auth/login`, { email })
+    .request<{ token: string }>('POST', `${API_BASE}/auth/login`, { email, password })
     .then((res) => res.body.token);
 });
 
@@ -85,37 +108,6 @@ Cypress.Commands.add('bookSlotCell', (dayIndex: number, hour: string) => {
     cy.get('[role="dialog"]').contains('button', 'Închide').click();
     cy.get('[role="dialog"]').should('not.exist');
     return cy.wrap(pinCode);
-  });
-});
-
-Cypress.Commands.add('goToTomorrowWeekIfNeeded', () => {
-  if (new Date().getDay() !== 0) return cy.wrap(undefined);
-
-  const tomorrow = new Date();
-  tomorrow.setDate(tomorrow.getDate() + 1);
-  const nextWeekDates = Array.from({ length: 7 }, (_, index) => {
-    const date = new Date(tomorrow);
-    date.setDate(tomorrow.getDate() + index);
-    return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
-  });
-
-  cy.intercept('GET', `${API_BASE}/facilities/*/weekly-slots*`, (request) => {
-    const requestedDates = String(request.query.dates ?? '').split(',');
-    if (requestedDates[0] !== nextWeekDates[0]) {
-      request.query.dates = nextWeekDates.join(',');
-    }
-  }).as('tomorrowWeekSlots');
-
-  return cy.get('#facilitySelect').then(($select) => {
-    const currentFacility = String($select.val());
-    const otherFacility = Array.from(($select[0] as HTMLSelectElement).options)
-      .find((option) => option.value !== currentFacility)?.value;
-    if (!otherFacility) throw new Error('Nu există o altă facilitate pentru reîncărcarea săptămânii.');
-
-    cy.get('#facilitySelect').select(otherFacility);
-    cy.wait('@tomorrowWeekSlots').its('response.statusCode').should('be.oneOf', [200, 304]);
-    cy.get('#facilitySelect').select(currentFacility);
-    cy.wait('@tomorrowWeekSlots').its('response.statusCode').should('be.oneOf', [200, 304]);
   });
 });
 

@@ -14,6 +14,7 @@ interface AuthBarProps {
 
 export const AuthBar = ({ currentUser, onLogin, onLogout }: AuthBarProps) => {
   const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
 
@@ -25,11 +26,17 @@ export const AuthBar = ({ currentUser, onLogin, onLogout }: AuthBarProps) => {
       return;
     }
 
+    if (!password) {
+      setError('Introdu parola contului.');
+      return;
+    }
+
     try {
       setSaving(true);
       setError(null);
-      const session = await loginWithEmail(normalized);
+      const session = await loginWithEmail(normalized, password);
       setEmail('');
+      setPassword('');
       onLogin(session);
     } catch (loginError) {
       setError(getApiErrorMessage(loginError, 'Eroare la autentificare.'));
@@ -85,6 +92,16 @@ export const AuthBar = ({ currentUser, onLogin, onLogout }: AuthBarProps) => {
             onChange={(event) => setEmail(event.target.value)}
             placeholder="prenume.nume@student.usv.ro"
             className="w-64 rounded-xl border border-black/[0.08] bg-[#F5F5F7] px-3.5 py-2 text-xs text-[#1D1D1F] placeholder:text-[#86868B] transition focus:bg-white focus:border-[#0071E3] focus:ring-4 focus:ring-[#0071E3]/10 focus:outline-none"
+            required
+          />
+          <input
+            type="password"
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            placeholder="Parolă"
+            autoComplete="current-password"
+            aria-label="Parolă"
+            className="w-40 rounded-xl border border-black/[0.08] bg-[#F5F5F7] px-3.5 py-2 text-xs text-[#1D1D1F] placeholder:text-[#86868B] transition focus:bg-white focus:border-[#0071E3] focus:ring-4 focus:ring-[#0071E3]/10 focus:outline-none"
             required
           />
           <button

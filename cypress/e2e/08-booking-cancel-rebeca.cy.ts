@@ -1,15 +1,5 @@
 import { API_BASE, CY_FACILITIES, CY_USERS, getTomorrowInfo } from '../support/testConstants';
 
-const getBookingTomorrowInfo = () => {
-  const tomorrow = getTomorrowInfo();
-  if (new Date().getDay() === 0) {
-    const [year, month, day] = tomorrow.dateStr.split('-').map(Number);
-    const nextWeekMonday = new Date(year, month - 1, day + 7);
-    tomorrow.dateStr = `${nextWeekMonday.getFullYear()}-${String(nextWeekMonday.getMonth() + 1).padStart(2, '0')}-${String(nextWeekMonday.getDate()).padStart(2, '0')}`;
-  }
-  return tomorrow;
-};
-
 describe('KAN-38 – Creare, verificare PIN și anulare rezervare', () => {
   beforeEach(() => {
     cy.task('resetCypressFixtures');
@@ -17,7 +7,7 @@ describe('KAN-38 – Creare, verificare PIN și anulare rezervare', () => {
   });
 
   it('Studentul creează o rezervare, verifică PIN-ul și o anulează din interfață', () => {
-    const tomorrow = getBookingTomorrowInfo();
+    const tomorrow = getTomorrowInfo();
 
     cy.loginAs(CY_USERS.student1.email);
     cy.selectFacility(CY_FACILITIES.exclusive.name);
@@ -45,7 +35,7 @@ describe('KAN-38 – Creare, verificare PIN și anulare rezervare', () => {
   });
 
   it('Slotul de la 10:00 redevine disponibil după anularea rezervării', () => {
-    const tomorrow = getBookingTomorrowInfo();
+    const tomorrow = getTomorrowInfo();
 
     cy.loginAs(CY_USERS.student1.email);
     cy.selectFacility(CY_FACILITIES.exclusive.name);
