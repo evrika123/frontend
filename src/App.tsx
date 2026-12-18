@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
-import { CalendarDays, Settings, ShieldAlert, Ticket } from 'lucide-react';
+import { CalendarDays, RefreshCw, Settings, ShieldAlert, Ticket, X } from 'lucide-react';
 import {
   getAcademicBlocks,
   getBookings,
+  getMaintenanceBlocks,
   getMyNotifications,
   getPenalties,
   getWaitlistEntries,
 } from './api/bookingClient';
-import { setAuthToken } from './api/client';
+import { getApiErrorMessage, setAuthToken } from './api/client';
 import { fetchFacilities } from './api/facilitiesApi';
 import { AuthBar } from './components/AuthBar';
 import { CheckInAndAdminPanel } from './components/CheckInAndAdminPanel';
@@ -18,6 +19,7 @@ import { WeeklyGrid } from './components/WeeklyGrid';
 import type {
   AcademicBlockRecord,
   BookingRecord,
+  MaintenanceBlockRecord,
   NotificationRecord,
   PenaltyRecord,
   UserSession,
@@ -36,9 +38,11 @@ export default function App() {
   const [waitlist, setWaitlist] = useState<WaitlistRecord[]>([]);
   const [penalties, setPenalties] = useState<PenaltyRecord[]>([]);
   const [blocks, setBlocks] = useState<AcademicBlockRecord[]>([]);
+  const [maintenanceBlocks, setMaintenanceBlocks] = useState<MaintenanceBlockRecord[]>([]);
   const [notifications, setNotifications] = useState<NotificationRecord[]>([]);
   const [unreadNotificationCount, setUnreadNotificationCount] = useState(0);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const notificationRequestId = useRef(0);
 
   const loadNotifications = useCallback(async (session: UserSession | null) => {
@@ -64,8 +68,13 @@ export default function App() {
   }, []);
 
   const loadAll = useCallback(async () => {
+    setLoadError(null);
     try {
-      const [f, ab] = await Promise.all([fetchFacilities(), getAcademicBlocks()]);
+      const [f, ab, mb] = await Promise.all([
+        fetchFacilities(),
+        getAcademicBlocks(),
+        user?.role === 'ADMIN' ? getMaintenanceBlocks() : Promise.resolve([]),
+      ]);
       const [b, w, p] = user
         ? await Promise.all([getBookings(), getWaitlistEntries(), getPenalties()])
         : [[], [], []];
@@ -74,9 +83,10 @@ export default function App() {
       setWaitlist(w);
       setPenalties(p);
       setBlocks(ab);
+      setMaintenanceBlocks(mb);
       await loadNotifications(user);
-    } catch {
-      alert('Eroare la conectarea cu backend-ul (port 5000).');
+    } catch (error) {
+      setLoadError(getApiErrorMessage(error, 'Eroare la conectarea cu backend-ul (port 5000).'));
     } finally {
       setLoading(false);
     }
@@ -85,8 +95,13 @@ export default function App() {
   useEffect(() => {
     let ignore = false;
     const fetchData = async () => {
+      setLoadError(null);
       try {
-        const [f, ab] = await Promise.all([fetchFacilities(), getAcademicBlocks()]);
+        const [f, ab, mb] = await Promise.all([
+          fetchFacilities(),
+          getAcademicBlocks(),
+          user?.role === 'ADMIN' ? getMaintenanceBlocks() : Promise.resolve([]),
+        ]);
         const [b, w, p] = user
           ? await Promise.all([getBookings(), getWaitlistEntries(), getPenalties()])
           : [[], [], []];
@@ -96,9 +111,10 @@ export default function App() {
           setWaitlist(w);
           setPenalties(p);
           setBlocks(ab);
+          setMaintenanceBlocks(mb);
         }
-      } catch {
-        if (!ignore) alert('Eroare la conectarea cu backend-ul.');
+      } catch (error) {
+        if (!ignore) setLoadError(getApiErrorMessage(error, 'Eroare la conectarea cu backend-ul.'));
       } finally {
         if (!ignore) setLoading(false);
       }
@@ -125,6 +141,7 @@ export default function App() {
     setBookings([]);
     setWaitlist([]);
     setPenalties([]);
+    setMaintenanceBlocks([]);
   };
 
   const navItems: { id: Tab; label: string; icon: ReactNode }[] = [
@@ -186,6 +203,32 @@ export default function App() {
 
         <AuthBar currentUser={user} onLogin={handleLogin} onLogout={handleLogout} />
 
+        {loadError && (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#FF3B30]/20 bg-[#FF3B30]/[0.06] p-3 text-sm text-[#C92A20]"
+          >
+            <span>{loadError}</span>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => void loadAll()}
+                className="inline-flex items-center gap-1 rounded-lg border border-[#FF3B30]/20 px-2.5 py-1.5 text-xs font-medium hover:bg-[#FF3B30]/10"
+              >
+                <RefreshCw className="h-3.5 w-3.5" /> Reîncearcă
+              </button>
+              <button
+                type="button"
+                aria-label="Închide mesajul de eroare"
+                onClick={() => setLoadError(null)}
+                className="rounded-lg p-1.5 hover:bg-[#FF3B30]/10"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        )}
+
         {tab === 'GRID' && (
           <WeeklyGrid
             facilities={facilities}
@@ -210,6 +253,7 @@ export default function App() {
             facilities={facilities}
             bookings={bookings}
             academicBlocks={blocks}
+            maintenanceBlocks={maintenanceBlocks}
             onDataChanged={loadAll}
           />
         )}

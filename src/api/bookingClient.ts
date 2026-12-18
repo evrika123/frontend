@@ -2,6 +2,7 @@ import { apiClient } from './client';
 import type {
   AcademicBlockRecord,
   BookingRecord,
+  MaintenanceBlockRecord,
   NotificationRecord,
   PenaltyRecord,
   UserSession,
@@ -17,6 +18,10 @@ export const getBookings = async (): Promise<BookingRecord[]> => {
 export const getWaitlistEntries = async (): Promise<WaitlistRecord[]> => {
   const response = await apiClient.get<WaitlistRecord[]>('/waitlist/my');
   return response.data;
+};
+
+export const leaveWaitlist = async (entryId: string): Promise<void> => {
+  await apiClient.delete(`/waitlist/${entryId}`);
 };
 
 export const getPenalties = async (): Promise<PenaltyRecord[]> => {
@@ -45,6 +50,27 @@ export const markAllNotificationsRead = async (): Promise<{ updatedCount: number
 export const getAcademicBlocks = async (): Promise<AcademicBlockRecord[]> => {
   const response = await apiClient.get<AcademicBlockRecord[]>('/academic-blocks');
   return response.data;
+};
+
+export const getMaintenanceBlocks = async (): Promise<MaintenanceBlockRecord[]> => {
+  const response = await apiClient.get<MaintenanceBlockRecord[]>('/maintenance');
+  return response.data;
+};
+
+export const createMaintenanceBlock = async (
+  block: Pick<
+    MaintenanceBlockRecord,
+    'facilityId' | 'reason' | 'startDate' | 'endDate' | 'startTime' | 'endTime'
+  >,
+): Promise<MaintenanceBlockRecord & { cancelledBookingsCount: number; expiredWaitlistCount: number }> => {
+  const response = await apiClient.post<
+    MaintenanceBlockRecord & { cancelledBookingsCount: number; expiredWaitlistCount: number }
+  >('/maintenance', block);
+  return response.data;
+};
+
+export const deleteMaintenanceBlock = async (id: string): Promise<void> => {
+  await apiClient.delete(`/maintenance/${id}`);
 };
 
 export const createBooking = async (

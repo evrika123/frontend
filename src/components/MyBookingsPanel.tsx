@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Ban, KeyRound, ListOrdered } from 'lucide-react';
-import { cancelBooking } from '../api/bookingClient';
+import { cancelBooking, leaveWaitlist } from '../api/bookingClient';
 import { getApiErrorMessage } from '../api/client';
 import { DAYS } from '../constants/schedule';
 import type {
@@ -76,6 +76,17 @@ export const MyBookingsPanel = ({
       await onDataChanged();
     } catch (error) {
       setErrorMessage(getApiErrorMessage(error, 'Eroare la anularea rezervării.'));
+    }
+  };
+
+  const handleLeaveWaitlist = async (id: string) => {
+    if (!window.confirm('Părăsești această listă de așteptare?')) return;
+    try {
+      setErrorMessage(null);
+      await leaveWaitlist(id);
+      await onDataChanged();
+    } catch (error) {
+      setErrorMessage(getApiErrorMessage(error, 'Eroare la părăsirea listei de așteptare.'));
     }
   };
 
@@ -159,12 +170,21 @@ export const MyBookingsPanel = ({
           </div>
           <div className="divide-y divide-black/[0.04]">
             {myWaitlist.map((entry) => (
-              <div key={entry.id} className="flex items-center justify-between gap-3 px-6 py-3 text-xs">
+              <div key={entry.id} className="flex flex-wrap items-center justify-between gap-3 px-6 py-3 text-xs">
                 <span className="text-[#1D1D1F]">
                   {entry.facilityName} ({entry.bookingDate}, {DAYS[entry.dayIndex]}, {entry.hour})
                   {isAdmin && <span className="ml-2 text-[#86868B]">· {entry.userName}</span>}
                 </span>
-                <span className="rounded-full bg-[#FF9500]/10 px-2.5 py-1 font-medium text-[#9A6700]">Poziția #{entry.position}</span>
+                <div className="flex items-center gap-2">
+                  <span className="rounded-full bg-[#FF9500]/10 px-2.5 py-1 font-medium text-[#9A6700]">Poziția #{entry.position}</span>
+                  <button
+                    type="button"
+                    onClick={() => void handleLeaveWaitlist(entry.id)}
+                    className="inline-flex items-center gap-1 rounded-lg border border-[#FF3B30]/20 px-2.5 py-1 text-xs text-[#C92A20] hover:bg-[#FF3B30]/[0.06]"
+                  >
+                    <Ban className="h-3.5 w-3.5" /> Părăsește lista
+                  </button>
+                </div>
               </div>
             ))}
           </div>
