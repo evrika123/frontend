@@ -18,6 +18,10 @@ export const getWaitlistEntries = async (): Promise<WaitlistRecord[]> => {
   return response.data;
 };
 
+export const leaveWaitlist = async (entryId: string): Promise<void> => {
+  await apiClient.delete(`/waitlist/${entryId}`);
+};
+
 export const getPenalties = async (): Promise<PenaltyRecord[]> => {
   const response = await apiClient.get<PenaltyRecord[]>('/penalties');
   return response.data;
