@@ -1,6 +1,8 @@
 interface SlotCellProps {
   isDidactic: boolean;
   didacticTitle?: string;
+  isMaintenance?: boolean;
+  maintenanceTitle?: string;
   isPast: boolean;
   isFull: boolean;
   isExclusive: boolean;
@@ -15,6 +17,8 @@ interface SlotCellProps {
 export const SlotCell = ({
   isDidactic,
   didacticTitle,
+  isMaintenance = false,
+  maintenanceTitle,
   isPast,
   isFull,
   isExclusive,
@@ -25,6 +29,17 @@ export const SlotCell = ({
   userWaitlistPosition,
   onClick,
 }: SlotCellProps) => {
+  if (isMaintenance) {
+    return (
+      <div
+        title={maintenanceTitle}
+        className="rounded-xl border border-[#E9D5FF] bg-[#FAF5FF] py-2 text-[11px] font-medium text-[#7E22CE]"
+      >
+        Mentenanță
+      </div>
+    );
+  }
+
   if (isDidactic) {
     return (
       <div

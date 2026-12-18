@@ -35,8 +35,9 @@ export interface FacilitySlot {
   bookedCount: number;
   waitlistCount: number;
   remaining: number;
-  status: 'AVAILABLE' | 'OCCUPIED' | 'DIDACTIC_BLOCKED' | 'PAST';
+  status: 'AVAILABLE' | 'OCCUPIED' | 'DIDACTIC_BLOCKED' | 'MAINTENANCE' | 'PAST';
   academicBlock: { id: string; courseName: string } | null;
+  maintenanceBlock?: { id: string; reason: string } | null;
 }
 
 export const fetchFacilitySlots = async (

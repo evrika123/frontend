@@ -1,15 +1,22 @@
 import { useEffect, useState } from 'react';
-import { CalendarOff, CheckCircle2, KeyRound, Plus, TimerOff, Trash2 } from 'lucide-react';
+import { CalendarOff, CheckCircle2, KeyRound, Plus, TimerOff, Trash2, Wrench } from 'lucide-react';
 import {
   checkInWithPin,
   createAcademicBlock,
   deleteAcademicBlock,
+  createMaintenanceBlock,
+  deleteMaintenanceBlock,
   triggerNoShowPenalty,
 } from '../api/bookingClient';
 import { fetchFacilitySlots } from '../api/facilitiesApi';
 import { getApiErrorMessage } from '../api/client';
 import { DAYS, getDateForWeekday } from '../constants/schedule';
-import type { AcademicBlockRecord, BookingRecord, UserSession } from '../types/booking';
+import type {
+  AcademicBlockRecord,
+  BookingRecord,
+  MaintenanceBlockRecord,
+  UserSession,
+} from '../types/booking';
 import type { Facility } from '../types/facility';
 import { Card } from './ui/Card';
 import { EmptyState } from './ui/EmptyState';
@@ -19,6 +26,7 @@ interface CheckInAndAdminPanelProps {
   facilities: Facility[];
   bookings: BookingRecord[];
   academicBlocks: AcademicBlockRecord[];
+  maintenanceBlocks: MaintenanceBlockRecord[];
   onDataChanged: () => Promise<void>;
 }
 
@@ -27,6 +35,7 @@ export const CheckInAndAdminPanel = ({
   facilities,
   bookings,
   academicBlocks,
+  maintenanceBlocks,
   onDataChanged,
 }: CheckInAndAdminPanelProps) => {
   const [pinInput, setPinInput] = useState('');
@@ -42,9 +51,20 @@ export const CheckInAndAdminPanel = ({
   const [scheduleError, setScheduleError] = useState<string | null>(null);
   const [operationError, setOperationError] = useState<string | null>(null);
   const [blockFeedback, setBlockFeedback] = useState<string | null>(null);
+  const [maintenanceFacilityId, setMaintenanceFacilityId] = useState(facilities[0]?.id || '');
+  const [maintenanceReason, setMaintenanceReason] = useState('');
+  const [maintenanceStartDate, setMaintenanceStartDate] = useState('');
+  const [maintenanceEndDate, setMaintenanceEndDate] = useState('');
+  const [maintenanceStartTime, setMaintenanceStartTime] = useState('08:00');
+  const [maintenanceEndTime, setMaintenanceEndTime] = useState('21:00');
+  const [maintenanceError, setMaintenanceError] = useState<string | null>(null);
+  const [maintenanceFeedback, setMaintenanceFeedback] = useState<string | null>(null);
 
   const activeFacilityId = facilities.some((f) => f.id === facilityId)
     ? facilityId
+    : facilities[0]?.id || '';
+  const activeMaintenanceFacilityId = facilities.some((f) => f.id === maintenanceFacilityId)
+    ? maintenanceFacilityId
     : facilities[0]?.id || '';
   const pending = bookings.filter((b) => b.status === 'CONFIRMED');
 
@@ -108,6 +128,46 @@ export const CheckInAndAdminPanel = ({
       await onDataChanged();
     } catch (err) {
       setOperationError(getApiErrorMessage(err, 'Eroare la blocare.'));
+    }
+  };
+
+  const handleMaintenanceSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!activeMaintenanceFacilityId) {
+      setMaintenanceError('Alege o facilitate validă.');
+      return;
+    }
+
+    try {
+      setMaintenanceError(null);
+      setMaintenanceFeedback(null);
+      const result = await createMaintenanceBlock({
+        facilityId: activeMaintenanceFacilityId,
+        reason: maintenanceReason.trim(),
+        startDate: maintenanceStartDate,
+        endDate: maintenanceEndDate,
+        startTime: maintenanceStartTime,
+        endTime: maintenanceEndTime,
+      });
+      setMaintenanceFeedback(
+        `Mentenanța a fost programată. Rezervări anulate automat: ${result.cancelledBookingsCount}.`,
+      );
+      setMaintenanceReason('');
+      await onDataChanged();
+    } catch (error) {
+      setMaintenanceError(getApiErrorMessage(error, 'Eroare la programarea mentenanței.'));
+    }
+  };
+
+  const handleMaintenanceDelete = async (id: string) => {
+    try {
+      setMaintenanceError(null);
+      setMaintenanceFeedback(null);
+      await deleteMaintenanceBlock(id);
+      setMaintenanceFeedback('Blocajul de mentenanță a fost șters.');
+      await onDataChanged();
+    } catch (error) {
+      setMaintenanceError(getApiErrorMessage(error, 'Eroare la ștergerea mentenanței.'));
     }
   };
 
@@ -293,6 +353,120 @@ export const CheckInAndAdminPanel = ({
           </div>
         )}
       </Card>
+      )}
+
+      {currentUser?.role === 'ADMIN' && (
+        <Card title="Programare Mentenanță Facilități" icon={<Wrench className="h-4 w-4 text-[#A855F7]" />}>
+          <form onSubmit={handleMaintenanceSubmit} className="grid grid-cols-1 items-end gap-3.5 md:grid-cols-3">
+            <div>
+              <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-[#86868B]">Facilitate</label>
+              <select
+                value={activeMaintenanceFacilityId}
+                onChange={(e) => setMaintenanceFacilityId(e.target.value)}
+                className="w-full rounded-xl border border-black/[0.08] bg-[#F5F5F7] px-3 py-2 text-xs text-[#1D1D1F] transition focus:bg-white focus:border-[#0071E3] focus:outline-none"
+                required
+              >
+                {facilities.map((facility) => (
+                  <option key={facility.id} value={facility.id}>{facility.name}</option>
+                ))}
+              </select>
+            </div>
+            <div className="md:col-span-2">
+              <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-[#86868B]">Motiv</label>
+              <input
+                type="text"
+                value={maintenanceReason}
+                onChange={(e) => setMaintenanceReason(e.target.value)}
+                className="w-full rounded-xl border border-black/[0.08] bg-[#F5F5F7] px-3 py-2 text-xs text-[#1D1D1F] transition focus:bg-white focus:border-[#0071E3] focus:outline-none"
+                required
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-[#86868B]">Data început</label>
+              <input
+                type="date"
+                value={maintenanceStartDate}
+                onChange={(e) => setMaintenanceStartDate(e.target.value)}
+                className="w-full rounded-xl border border-black/[0.08] bg-[#F5F5F7] px-3 py-2 text-xs text-[#1D1D1F] transition focus:bg-white focus:border-[#0071E3] focus:outline-none"
+                required
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-[#86868B]">Data sfârșit</label>
+              <input
+                type="date"
+                value={maintenanceEndDate}
+                onChange={(e) => setMaintenanceEndDate(e.target.value)}
+                className="w-full rounded-xl border border-black/[0.08] bg-[#F5F5F7] px-3 py-2 text-xs text-[#1D1D1F] transition focus:bg-white focus:border-[#0071E3] focus:outline-none"
+                required
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-[#86868B]">Ora început</label>
+                <input
+                  type="time"
+                  value={maintenanceStartTime}
+                  onChange={(e) => setMaintenanceStartTime(e.target.value)}
+                  className="w-full rounded-xl border border-black/[0.08] bg-[#F5F5F7] px-3 py-2 text-xs text-[#1D1D1F] transition focus:bg-white focus:border-[#0071E3] focus:outline-none"
+                  required
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold uppercase tracking-wider text-[#86868B]">Ora sfârșit</label>
+                <input
+                  type="time"
+                  value={maintenanceEndTime}
+                  onChange={(e) => setMaintenanceEndTime(e.target.value)}
+                  className="w-full rounded-xl border border-black/[0.08] bg-[#F5F5F7] px-3 py-2 text-xs text-[#1D1D1F] transition focus:bg-white focus:border-[#0071E3] focus:outline-none"
+                  required
+                />
+              </div>
+            </div>
+            <div className="md:col-span-3">
+              <button
+                type="submit"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-[#A855F7] px-4 py-2 text-xs font-medium text-white shadow-sm transition hover:bg-[#9333EA] active:scale-[0.99]"
+              >
+                <Plus className="h-4 w-4" /> Programează mentenanța
+              </button>
+            </div>
+          </form>
+
+          {maintenanceError && (
+            <p role="alert" className="mt-3 rounded-xl border border-[#FF3B30]/20 bg-[#FF3B30]/[0.06] p-3 text-sm text-[#C92A20]">
+              {maintenanceError}
+            </p>
+          )}
+          {maintenanceFeedback && <p className="mt-3 text-xs font-medium text-[#1B8738]">{maintenanceFeedback}</p>}
+
+          <div className="mt-5 border-t border-black/[0.06] pt-4">
+            <h3 className="mb-2 text-xs font-semibold uppercase tracking-wider text-[#86868B]">Blocaje de mentenanță existente</h3>
+            {maintenanceBlocks.length === 0 ? (
+              <EmptyState message="Nu există mentenanțe programate." />
+            ) : (
+              <div className="divide-y divide-black/[0.04] rounded-2xl border border-black/[0.06] bg-white">
+                {maintenanceBlocks.map((block) => (
+                  <div key={block.id} className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs transition hover:bg-[#F5F5F7]/80">
+                    <span className="text-[#1D1D1F]">
+                      <strong className="font-semibold text-[#7E22CE]">{block.facilityName}</strong>
+                      {' · '}{block.reason} ({block.startDate} {block.startTime} → {block.endDate} {block.endTime})
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => void handleMaintenanceDelete(block.id)}
+                      className="rounded-lg p-1.5 text-[#FF3B30] hover:bg-[#FF3B30]/10 transition"
+                      title="Șterge blocajul de mentenanță"
+                      aria-label="Șterge blocajul de mentenanță"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        </Card>
       )}
     </div>
   );

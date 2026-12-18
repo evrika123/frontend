@@ -2,6 +2,7 @@ import { apiClient } from './client';
 import type {
   AcademicBlockRecord,
   BookingRecord,
+  MaintenanceBlockRecord,
   PenaltyRecord,
   UserSession,
   WaitlistRecord,
@@ -30,6 +31,27 @@ export const getPenalties = async (): Promise<PenaltyRecord[]> => {
 export const getAcademicBlocks = async (): Promise<AcademicBlockRecord[]> => {
   const response = await apiClient.get<AcademicBlockRecord[]>('/academic-blocks');
   return response.data;
+};
+
+export const getMaintenanceBlocks = async (): Promise<MaintenanceBlockRecord[]> => {
+  const response = await apiClient.get<MaintenanceBlockRecord[]>('/maintenance');
+  return response.data;
+};
+
+export const createMaintenanceBlock = async (
+  block: Pick<
+    MaintenanceBlockRecord,
+    'facilityId' | 'reason' | 'startDate' | 'endDate' | 'startTime' | 'endTime'
+  >,
+): Promise<MaintenanceBlockRecord & { cancelledBookingsCount: number; expiredWaitlistCount: number }> => {
+  const response = await apiClient.post<
+    MaintenanceBlockRecord & { cancelledBookingsCount: number; expiredWaitlistCount: number }
+  >('/maintenance', block);
+  return response.data;
+};
+
+export const deleteMaintenanceBlock = async (id: string): Promise<void> => {
+  await apiClient.delete(`/maintenance/${id}`);
 };
 
 export const createBooking = async (
