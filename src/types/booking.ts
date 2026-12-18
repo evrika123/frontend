@@ -53,6 +53,16 @@ export interface PenaltyRecord {
   expiresAt: string;
 }
 
+export interface NotificationRecord {
+  id: string;
+  bookingId: string | null;
+  type: string;
+  title: string;
+  message: string;
+  isRead: boolean;
+  createdAt: string;
+}
+
 export interface AcademicBlockRecord {
   id: string;
   professorId?: string;

@@ -1,16 +1,24 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { CalendarDays, Settings, ShieldAlert, Ticket } from 'lucide-react';
-import { getAcademicBlocks, getBookings, getPenalties, getWaitlistEntries } from './api/bookingClient';
+import {
+  getAcademicBlocks,
+  getBookings,
+  getMyNotifications,
+  getPenalties,
+  getWaitlistEntries,
+} from './api/bookingClient';
 import { setAuthToken } from './api/client';
 import { fetchFacilities } from './api/facilitiesApi';
 import { AuthBar } from './components/AuthBar';
 import { CheckInAndAdminPanel } from './components/CheckInAndAdminPanel';
 import { FacilityAdminPanel } from './components/FacilityAdminPanel';
 import { MyBookingsPanel } from './components/MyBookingsPanel';
+import { NotificationsBell } from './components/NotificationsBell';
 import { WeeklyGrid } from './components/WeeklyGrid';
 import type {
   AcademicBlockRecord,
   BookingRecord,
+  NotificationRecord,
   PenaltyRecord,
   UserSession,
   WaitlistRecord,
@@ -28,7 +36,32 @@ export default function App() {
   const [waitlist, setWaitlist] = useState<WaitlistRecord[]>([]);
   const [penalties, setPenalties] = useState<PenaltyRecord[]>([]);
   const [blocks, setBlocks] = useState<AcademicBlockRecord[]>([]);
+  const [notifications, setNotifications] = useState<NotificationRecord[]>([]);
+  const [unreadNotificationCount, setUnreadNotificationCount] = useState(0);
   const [loading, setLoading] = useState(true);
+  const notificationRequestId = useRef(0);
+
+  const loadNotifications = useCallback(async (session: UserSession | null) => {
+    if (!session) {
+      notificationRequestId.current += 1;
+      setNotifications([]);
+      setUnreadNotificationCount(0);
+      return;
+    }
+
+    const requestId = notificationRequestId.current + 1;
+    notificationRequestId.current = requestId;
+    try {
+      const result = await getMyNotifications();
+      if (notificationRequestId.current !== requestId) return;
+      setNotifications(result.items);
+      setUnreadNotificationCount(result.unreadCount);
+    } catch (error) {
+      if (notificationRequestId.current === requestId) {
+        console.error('Nu s-au putut încărca notificările.', error);
+      }
+    }
+  }, []);
 
   const loadAll = useCallback(async () => {
     try {
@@ -41,12 +74,13 @@ export default function App() {
       setWaitlist(w);
       setPenalties(p);
       setBlocks(ab);
+      await loadNotifications(user);
     } catch {
       alert('Eroare la conectarea cu backend-ul (port 5000).');
     } finally {
       setLoading(false);
     }
-  }, [user]);
+  }, [loadNotifications, user]);
 
   useEffect(() => {
     let ignore = false;
@@ -78,9 +112,13 @@ export default function App() {
   const handleLogin = (session: UserSession) => {
     setAuthToken(session.token);
     setUser(session);
+    void loadNotifications(session);
   };
 
   const handleLogout = () => {
+    notificationRequestId.current += 1;
+    setNotifications([]);
+    setUnreadNotificationCount(0);
     setAuthToken(null);
     setUser(null);
     setTab('GRID');
@@ -119,22 +157,31 @@ export default function App() {
             </p>
           </div>
 
-          <nav className="inline-flex flex-wrap gap-1 rounded-xl bg-[#E5E5EA]/70 p-1 border border-black/[0.04]">
-            {navItems.map((item) => (
-              <button
-                key={item.id}
-                type="button"
-                onClick={() => setTab(item.id)}
-                className={`inline-flex items-center gap-1.5 rounded-[9px] px-3.5 py-2 text-xs font-medium transition-all ${
-                  tab === item.id
-                    ? 'bg-white text-[#1D1D1F] shadow-[0_1px_3px_rgba(0,0,0,0.08),0_1px_2px_rgba(0,0,0,0.04)] font-semibold'
-                    : 'text-[#6E6E73] hover:text-[#1D1D1F]'
-                }`}
-              >
-                {item.icon} {item.label}
-              </button>
-            ))}
-          </nav>
+          <div className="flex items-center gap-3">
+            <nav className="inline-flex flex-wrap gap-1 rounded-xl bg-[#E5E5EA]/70 p-1 border border-black/[0.04]">
+              {navItems.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setTab(item.id)}
+                  className={`inline-flex items-center gap-1.5 rounded-[9px] px-3.5 py-2 text-xs font-medium transition-all ${
+                    tab === item.id
+                      ? 'bg-white text-[#1D1D1F] shadow-[0_1px_3px_rgba(0,0,0,0.08),0_1px_2px_rgba(0,0,0,0.04)] font-semibold'
+                      : 'text-[#6E6E73] hover:text-[#1D1D1F]'
+                  }`}
+                >
+                  {item.icon} {item.label}
+                </button>
+              ))}
+            </nav>
+            {user && (
+              <NotificationsBell
+                items={notifications}
+                unreadCount={unreadNotificationCount}
+                onRefresh={() => loadNotifications(user)}
+              />
+            )}
+          </div>
         </header>
 
         <AuthBar currentUser={user} onLogin={handleLogin} onLogout={handleLogout} />

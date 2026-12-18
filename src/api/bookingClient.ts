@@ -2,6 +2,7 @@ import { apiClient } from './client';
 import type {
   AcademicBlockRecord,
   BookingRecord,
+  NotificationRecord,
   PenaltyRecord,
   UserSession,
   WaitlistRecord,
@@ -20,6 +21,24 @@ export const getWaitlistEntries = async (): Promise<WaitlistRecord[]> => {
 
 export const getPenalties = async (): Promise<PenaltyRecord[]> => {
   const response = await apiClient.get<PenaltyRecord[]>('/penalties');
+  return response.data;
+};
+
+export const getMyNotifications = async (): Promise<{
+  unreadCount: number;
+  items: NotificationRecord[];
+}> => {
+  const response = await apiClient.get<{ unreadCount: number; items: NotificationRecord[] }>('/notifications/my');
+  return response.data;
+};
+
+export const markNotificationRead = async (id: string): Promise<{ id: string; isRead: true }> => {
+  const response = await apiClient.patch<{ id: string; isRead: true }>(`/notifications/${id}/read`);
+  return response.data;
+};
+
+export const markAllNotificationsRead = async (): Promise<{ updatedCount: number }> => {
+  const response = await apiClient.patch<{ updatedCount: number }>('/notifications/read-all');
   return response.data;
 };
 
