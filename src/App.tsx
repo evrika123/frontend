@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { CalendarDays, Settings, ShieldAlert, Ticket } from 'lucide-react';
-import { getAcademicBlocks, getBookings, getPenalties, getWaitlistEntries } from './api/bookingClient';
+import {
+  getAcademicBlocks,
+  getBookings,
+  getMaintenanceBlocks,
+  getPenalties,
+  getWaitlistEntries,
+} from './api/bookingClient';
 import { setAuthToken } from './api/client';
 import { fetchFacilities } from './api/facilitiesApi';
 import { AuthBar } from './components/AuthBar';
@@ -11,6 +17,7 @@ import { WeeklyGrid } from './components/WeeklyGrid';
 import type {
   AcademicBlockRecord,
   BookingRecord,
+  MaintenanceBlockRecord,
   PenaltyRecord,
   UserSession,
   WaitlistRecord,
@@ -28,11 +35,16 @@ export default function App() {
   const [waitlist, setWaitlist] = useState<WaitlistRecord[]>([]);
   const [penalties, setPenalties] = useState<PenaltyRecord[]>([]);
   const [blocks, setBlocks] = useState<AcademicBlockRecord[]>([]);
+  const [maintenanceBlocks, setMaintenanceBlocks] = useState<MaintenanceBlockRecord[]>([]);
   const [loading, setLoading] = useState(true);
 
   const loadAll = useCallback(async () => {
     try {
-      const [f, ab] = await Promise.all([fetchFacilities(), getAcademicBlocks()]);
+      const [f, ab, mb] = await Promise.all([
+        fetchFacilities(),
+        getAcademicBlocks(),
+        user?.role === 'ADMIN' ? getMaintenanceBlocks() : Promise.resolve([]),
+      ]);
       const [b, w, p] = user
         ? await Promise.all([getBookings(), getWaitlistEntries(), getPenalties()])
         : [[], [], []];
@@ -41,6 +53,7 @@ export default function App() {
       setWaitlist(w);
       setPenalties(p);
       setBlocks(ab);
+      setMaintenanceBlocks(mb);
     } catch {
       alert('Eroare la conectarea cu backend-ul (port 5000).');
     } finally {
@@ -52,7 +65,11 @@ export default function App() {
     let ignore = false;
     const fetchData = async () => {
       try {
-        const [f, ab] = await Promise.all([fetchFacilities(), getAcademicBlocks()]);
+        const [f, ab, mb] = await Promise.all([
+          fetchFacilities(),
+          getAcademicBlocks(),
+          user?.role === 'ADMIN' ? getMaintenanceBlocks() : Promise.resolve([]),
+        ]);
         const [b, w, p] = user
           ? await Promise.all([getBookings(), getWaitlistEntries(), getPenalties()])
           : [[], [], []];
@@ -62,6 +79,7 @@ export default function App() {
           setWaitlist(w);
           setPenalties(p);
           setBlocks(ab);
+          setMaintenanceBlocks(mb);
         }
       } catch {
         if (!ignore) alert('Eroare la conectarea cu backend-ul.');
@@ -87,6 +105,7 @@ export default function App() {
     setBookings([]);
     setWaitlist([]);
     setPenalties([]);
+    setMaintenanceBlocks([]);
   };
 
   const navItems: { id: Tab; label: string; icon: ReactNode }[] = [
@@ -163,6 +182,7 @@ export default function App() {
             facilities={facilities}
             bookings={bookings}
             academicBlocks={blocks}
+            maintenanceBlocks={maintenanceBlocks}
             onDataChanged={loadAll}
           />
         )}

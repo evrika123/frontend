@@ -65,3 +65,17 @@ export interface AcademicBlockRecord {
   startDate: string;
   endDate: string;
 }
+
+export interface MaintenanceBlockRecord {
+  id: string;
+  facilityId: string;
+  facilityName: string;
+  createdBy: string;
+  createdByName: string;
+  reason: string;
+  startDate: string;
+  endDate: string;
+  startTime: string;
+  endTime: string;
+  createdAt: string;
+}
