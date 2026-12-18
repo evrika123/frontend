@@ -16,8 +16,8 @@ describe('Administrare Facilități Sportive – CRUD (Admin)', () => {
     // 1. Create
     cy.get('input[placeholder*="Teren Sintetic"]').clear().type(createdName);
     cy.contains('label', 'Tip facilitate').parent().find('select').select('FOOTBALL');
-    cy.contains('label', 'Capacitate Max / Slot').parent().find('input').type('{selectall}10');
     cy.get('#isExclusive').uncheck();
+    cy.contains('label', 'Capacitate Max / Slot').parent().find('input').type('{selectall}10');
 
     cy.intercept('POST', `${API_BASE}/facilities`).as('createFacilityReq');
     cy.contains('button[type="submit"]', 'Salvează Facilitatea').click();
