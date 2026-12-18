@@ -190,6 +190,7 @@ export const WeeklyGrid = ({
           <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-[#0071E3]" />Rezervat de tine</span>
           <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-[#C7C7CC]" />Ocupat</span>
           <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-[#FF9500]" />Curs USV</span>
+          <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-[#C084FC]" />Mentenanță</span>
         </div>
       </div>
 
@@ -241,6 +242,8 @@ export const WeeklyGrid = ({
                       <SlotCell
                         isDidactic={isDidactic}
                         didacticTitle={slot.academicBlock?.courseName}
+                        isMaintenance={slot.status === 'MAINTENANCE'}
+                        maintenanceTitle={slot.maintenanceBlock?.reason}
                         isPast={isPast}
                         isFull={isFull}
                         isExclusive={facility.isExclusive}

@@ -32,12 +32,13 @@ export const FacilityAdminPanel = ({ facilities, loading, onDataChanged }: Facil
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
+    const capacity = isExclusive ? 1 : maxCapacity;
     try {
       setErrorMessage(null);
       if (editingId) {
-        await updateFacility(editingId, { name, type, maxCapacity, isExclusive });
+        await updateFacility(editingId, { name, type, maxCapacity: capacity, isExclusive });
       } else {
-        await createFacility({ name, type, maxCapacity, isExclusive });
+        await createFacility({ name, type, maxCapacity: capacity, isExclusive });
       }
       resetForm();
       await onDataChanged();
@@ -50,7 +51,7 @@ export const FacilityAdminPanel = ({ facilities, loading, onDataChanged }: Facil
     setEditingId(f.id);
     setName(f.name);
     setType(f.type);
-    setMaxCapacity(f.maxCapacity);
+    setMaxCapacity(f.isExclusive ? 1 : f.maxCapacity);
     setIsExclusive(f.isExclusive);
   };
 
@@ -132,6 +133,7 @@ export const FacilityAdminPanel = ({ facilities, loading, onDataChanged }: Facil
               min={1}
               value={maxCapacity}
               onChange={(e) => setMaxCapacity(Number(e.target.value))}
+              disabled={isExclusive}
               className="w-full rounded-xl border border-black/[0.08] bg-[#F5F5F7] px-3.5 py-2.5 text-sm text-[#1D1D1F] transition focus:bg-white focus:border-[#0071E3] focus:ring-4 focus:ring-[#0071E3]/10 focus:outline-none"
             />
           </div>
@@ -141,7 +143,11 @@ export const FacilityAdminPanel = ({ facilities, loading, onDataChanged }: Facil
               type="checkbox"
               id="isExclusive"
               checked={isExclusive}
-              onChange={(e) => setIsExclusive(e.target.checked)}
+              onChange={(e) => {
+                const checked = e.target.checked;
+                setIsExclusive(checked);
+                if (checked) setMaxCapacity(1);
+              }}
               className="h-4 w-4 rounded-md border-black/[0.15] text-[#0071E3] focus:ring-[#0071E3]/20"
             />
             <label htmlFor="isExclusive" className="cursor-pointer text-sm font-medium text-[#1D1D1F] select-none">
@@ -168,7 +174,7 @@ export const FacilityAdminPanel = ({ facilities, loading, onDataChanged }: Facil
         </form>
       </Card>
 
-      <Card title="Catalog Baze Sportive (Supabase)" noPadding>
+      <Card title="Catalog Baze Sportive" noPadding>
         {loading ? (
           <EmptyState message="Se încarcă facilitățile..." />
         ) : facilities.length === 0 ? (
@@ -192,7 +198,7 @@ export const FacilityAdminPanel = ({ facilities, loading, onDataChanged }: Facil
                     <td className="px-6 py-4">
                       <Badge variant="info">{f.type}</Badge>
                     </td>
-                    <td className="px-6 py-4 text-xs font-medium text-[#48484A]">{f.maxCapacity} pers.</td>
+                    <td className="px-6 py-4 text-xs font-medium text-[#48484A]">{f.isExclusive ? 1 : f.maxCapacity} pers.</td>
                     <td className="px-6 py-4">
                       <Badge variant={f.isExclusive ? 'warning' : 'success'}>
                         {f.isExclusive ? 'Exclusiv' : 'Concurent'}

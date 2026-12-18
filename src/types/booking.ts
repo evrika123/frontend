@@ -54,6 +54,16 @@ export interface PenaltyRecord {
   expiresAt: string;
 }
 
+export interface NotificationRecord {
+  id: string;
+  bookingId: string | null;
+  type: string;
+  title: string;
+  message: string;
+  isRead: boolean;
+  createdAt: string;
+}
+
 export interface AcademicBlockRecord {
   id: string;
   professorId?: string;
@@ -65,6 +75,20 @@ export interface AcademicBlockRecord {
   courseName: string;
   startDate: string;
   endDate: string;
+}
+
+export interface MaintenanceBlockRecord {
+  id: string;
+  facilityId: string;
+  facilityName: string;
+  createdBy: string;
+  createdByName: string;
+  reason: string;
+  startDate: string;
+  endDate: string;
+  startTime: string;
+  endTime: string;
+  createdAt: string;
 }
 
 export interface StatsOverview {
