@@ -11,7 +11,7 @@ import {
 } from '../api/bookingClient';
 import { fetchFacilitySlots } from '../api/facilitiesApi';
 import { getApiErrorMessage } from '../api/client';
-import { DAYS, getDateForWeekday } from '../constants/schedule';
+import { DAYS, getNextDateForWeekday } from '../constants/schedule';
 import type {
   AcademicBlockRecord,
   BookingRecord,
@@ -74,7 +74,7 @@ export const CheckInAndAdminPanel = ({
     if (!activeFacilityId) return;
 
     let ignore = false;
-    fetchFacilitySlots(activeFacilityId, getDateForWeekday(dayIndex))
+    fetchFacilitySlots(activeFacilityId, getNextDateForWeekday(dayIndex))
       .then((slots) => {
         if (ignore) return;
         const hours = slots.map((slot) => slot.startTime);

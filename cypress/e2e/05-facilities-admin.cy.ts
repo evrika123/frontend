@@ -29,6 +29,9 @@ describe('Administrare Facilități Sportive – CRUD (Admin)', () => {
     // Verificare că sloturile s-au generat automat și apar în Calendar Orar
     cy.switchTab('Calendar Orar');
     cy.selectFacility(createdName);
+    if (new Date().getDay() === 0 && new Date().getHours() >= 20) {
+      cy.goToNextWeek();
+    }
     cy.contains('tbody td button', '10/10 libere').should('exist');
 
     // 2. Update

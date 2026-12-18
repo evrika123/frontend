@@ -1,5 +1,15 @@
 import { useEffect, useState } from 'react';
-import { AlertTriangle, CalendarDays, CheckCircle2, Clock, ListPlus, Users, X } from 'lucide-react';
+import {
+  AlertTriangle,
+  CalendarDays,
+  CheckCircle2,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  ListPlus,
+  Users,
+  X,
+} from 'lucide-react';
 import { createBooking, joinWaitlist } from '../api/bookingClient';
 import { fetchFacilityWeeklySlots, type FacilitySlot } from '../api/facilitiesApi';
 import { getApiErrorMessage } from '../api/client';
@@ -25,6 +35,9 @@ interface SlotModal {
   existingWaitlist?: WaitlistRecord;
 }
 
+const MIN_WEEK_OFFSET = -1;
+const MAX_WEEK_OFFSET = 4;
+
 export const WeeklyGrid = ({
   facilities,
   currentUser,
@@ -39,11 +52,13 @@ export const WeeklyGrid = ({
   const [errorState, setErrorState] = useState<{ message: string; userId: string | null } | null>(null);
   const [saving, setSaving] = useState(false);
   const [slots, setSlots] = useState<FacilitySlot[]>([]);
-  const [loadedFacilityId, setLoadedFacilityId] = useState<string | null>(null);
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
+  const [weekOffset, setWeekOffset] = useState(0);
   const [refreshVersion, setRefreshVersion] = useState(0);
 
   const facility = facilities.find((item) => item.id === facilityId) || facilities[0] || null;
   const facilityIdForSlots = facility?.id;
+  const expectedKey = facilityIdForSlots ? `${facilityIdForSlots}|${weekOffset}` : null;
   const currentUserId = currentUser?.id ?? null;
   const errorMsg = errorState && errorState.userId === currentUserId ? errorState.message : null;
 
@@ -52,15 +67,15 @@ export const WeeklyGrid = ({
   };
 
   useEffect(() => {
-    if (!facilityIdForSlots) return;
+    if (!facilityIdForSlots || !expectedKey) return;
 
     let ignore = false;
-    const weekDates = DAYS.map((_, dayIndex) => getDateForWeekday(dayIndex));
+    const weekDates = DAYS.map((_, dayIndex) => getDateForWeekday(dayIndex, weekOffset));
     fetchFacilityWeeklySlots(facilityIdForSlots, weekDates)
       .then((weeklySlots) => {
         if (!ignore) {
           setSlots(weeklySlots);
-          setLoadedFacilityId(facilityIdForSlots);
+          setLoadedKey(expectedKey);
         }
       })
       .catch((error: unknown) => {
@@ -70,14 +85,14 @@ export const WeeklyGrid = ({
             message: getApiErrorMessage(error, 'Nu s-a putut prelua orarul.'),
             userId: currentUserId,
           });
-          setLoadedFacilityId(facilityIdForSlots);
+          setLoadedKey(expectedKey);
         }
       });
 
     return () => {
       ignore = true;
     };
-  }, [facilityIdForSlots, refreshVersion, currentUserId]);
+  }, [facilityIdForSlots, expectedKey, weekOffset, refreshVersion, currentUserId]);
 
   const closeModal = () => {
     setSlotModal(null);
@@ -141,7 +156,10 @@ export const WeeklyGrid = ({
 
   const capacity = facility.isExclusive ? 1 : facility.maxCapacity;
   const slotHours = [...new Set(slots.map((slot) => slot.startTime))].sort();
-  const slotsLoading = loadedFacilityId !== facility.id;
+  const slotsLoading = loadedKey !== expectedKey;
+  const weekDates = DAYS.map((_, dayIndex) => getDateForWeekday(dayIndex, weekOffset));
+  const weekRangeLabel =
+    weekOffset === 0 ? 'Săpt. curentă' : `${weekDates[0].slice(5)} – ${weekDates[6].slice(5)}`;
 
   const userActiveBookings = currentUser?.role === 'STUDENT'
     ? bookings.filter(
@@ -184,6 +202,43 @@ export const WeeklyGrid = ({
             <Users className="h-3.5 w-3.5 text-[#0071E3]" />
             {capacity} pers. ({facility.isExclusive ? 'Exclusiv' : 'Concurent'})
           </span>
+          <div className="inline-flex items-center gap-1 rounded-xl border border-black/[0.08] bg-[#F5F5F7] p-1">
+            <button
+              type="button"
+              aria-label="Săptămâna anterioară"
+              disabled={weekOffset <= MIN_WEEK_OFFSET}
+              onClick={() => {
+                setWeekOffset((prev) => Math.max(MIN_WEEK_OFFSET, prev - 1));
+                closeModal();
+              }}
+              className="rounded-lg p-1 text-[#48484A] transition hover:bg-white disabled:opacity-40"
+            >
+              <ChevronLeft className="h-4 w-4" />
+            </button>
+            <button
+              type="button"
+              title="Revino la săptămâna curentă"
+              onClick={() => {
+                setWeekOffset(0);
+                closeModal();
+              }}
+              className="min-w-[104px] rounded-lg px-2 py-1 text-xs font-medium text-[#1D1D1F] transition hover:bg-white"
+            >
+              {weekRangeLabel}
+            </button>
+            <button
+              type="button"
+              aria-label="Săptămâna următoare"
+              disabled={weekOffset >= MAX_WEEK_OFFSET}
+              onClick={() => {
+                setWeekOffset((prev) => Math.min(MAX_WEEK_OFFSET, prev + 1));
+                closeModal();
+              }}
+              className="rounded-lg p-1 text-[#48484A] transition hover:bg-white disabled:opacity-40"
+            >
+              <ChevronRight className="h-4 w-4" />
+            </button>
+          </div>
         </div>
         <div className="flex flex-wrap items-center gap-4 text-xs font-medium text-[#6E6E73]">
           <span className="inline-flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full bg-[#34C759]" />Disponibil</span>
@@ -209,7 +264,7 @@ export const WeeklyGrid = ({
               </th>
               {DAYS.map((day, dayIndex) => (
                 <th key={day} className="border-r border-black/[0.06] px-3 py-3.5">
-                  {day}<span className="mt-1 block text-[10px] font-normal">{getDateForWeekday(dayIndex)}</span>
+                  {day}<span className="mt-1 block text-[10px] font-normal">{weekDates[dayIndex]}</span>
                 </th>
               ))}
             </tr>

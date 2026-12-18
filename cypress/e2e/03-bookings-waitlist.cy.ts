@@ -19,7 +19,7 @@ describe('Rezervări, Waitlist, Sloturi Blocate/Trecute și Dashboard-uri (Testi
 
     cy.loginAs(CY_USERS.student1.email);
     cy.selectFacility(CY_FACILITIES.exclusive.name);
-
+    cy.goToTomorrowWeekIfNeeded();
     cy.bookSlotCell(tomorrow.dayIndex, '10:00');
     cy.contains('tbody tr', '10:00')
       .find('td')
@@ -30,6 +30,7 @@ describe('Rezervări, Waitlist, Sloturi Blocate/Trecute și Dashboard-uri (Testi
     cy.logout();
     cy.loginAs(CY_USERS.student2.email);
     cy.selectFacility(CY_FACILITIES.exclusive.name);
+    cy.goToTomorrowWeekIfNeeded();
     cy.contains('tbody tr', '10:00')
       .find('td')
       .eq(tomorrow.dayIndex + 1)
@@ -124,7 +125,7 @@ describe('Rezervări, Waitlist, Sloturi Blocate/Trecute și Dashboard-uri (Testi
 
     cy.loginAs(CY_USERS.student1.email);
     cy.selectFacility(CY_FACILITIES.exclusive.name);
-
+    cy.goToTomorrowWeekIfNeeded();
     cy.contains('tbody tr', '12:00')
       .find('td')
       .eq(tomorrow.dayIndex + 1)
@@ -158,12 +159,14 @@ describe('Rezervări, Waitlist, Sloturi Blocate/Trecute și Dashboard-uri (Testi
     // Student 1 ocupă slotul
     cy.loginAs(CY_USERS.student1.email);
     cy.selectFacility(CY_FACILITIES.exclusive.name);
+    cy.goToTomorrowWeekIfNeeded();
     cy.bookSlotCell(tomorrow.dayIndex, '13:00');
     cy.logout();
 
     // Student 2 intră pe lista de așteptare (poziția #1)
     cy.loginAs(CY_USERS.student2.email);
     cy.selectFacility(CY_FACILITIES.exclusive.name);
+    cy.goToTomorrowWeekIfNeeded();
     cy.intercept('POST', `${API_BASE}/waitlist`).as('waitlist1');
     cy.contains('tbody tr', '13:00')
       .find('td')
@@ -180,6 +183,7 @@ describe('Rezervări, Waitlist, Sloturi Blocate/Trecute și Dashboard-uri (Testi
     // Student 3 intră pe lista de așteptare (poziția #2) -> [TC-71]
     cy.loginAs(CY_USERS.student3.email);
     cy.selectFacility(CY_FACILITIES.exclusive.name);
+    cy.goToTomorrowWeekIfNeeded();
     cy.intercept('POST', `${API_BASE}/waitlist`).as('waitlist2');
     cy.clickSlotCell(tomorrow.dayIndex, '13:00');
     cy.get('[role="dialog"]').contains('button', 'Intră pe lista de așteptare').click();
@@ -226,6 +230,7 @@ describe('Rezervări, Waitlist, Sloturi Blocate/Trecute și Dashboard-uri (Testi
     // Student 1 creează rezervare și Student 2 se înscrie pe waitlist
     cy.loginAs(CY_USERS.student1.email);
     cy.selectFacility(CY_FACILITIES.exclusive.name);
+    cy.goToTomorrowWeekIfNeeded();
     cy.bookSlotCell(tomorrow.dayIndex, '15:00').then((pin1) => {
       // [TC-80, TC-88] Dashboard individual student
       cy.switchTab('Rezervările Mele');
@@ -246,6 +251,7 @@ describe('Rezervări, Waitlist, Sloturi Blocate/Trecute și Dashboard-uri (Testi
     cy.logout();
     cy.loginAs(CY_USERS.student2.email);
     cy.selectFacility(CY_FACILITIES.exclusive.name);
+    cy.goToTomorrowWeekIfNeeded();
     cy.clickSlotCell(tomorrow.dayIndex, '15:00');
     cy.get('[role="dialog"]').contains('button', 'Intră pe lista de așteptare').click();
     cy.get('[role="dialog"]').contains('button', 'Închide').click();

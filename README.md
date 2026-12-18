@@ -1,73 +1,58 @@
-# React + TypeScript + Vite
+# Campus Sports Booking – USV (Frontend)
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+Interfața web React + TypeScript + Vite + Tailwind CSS pentru rezervarea și administrarea bazelor sportive ale Universității „Ștefan cel Mare” din Suceava.
 
-Currently, two official plugins are available:
+## Cerințe preliminare
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- **Node.js** `>= 18` și `npm`
+- **Structură de foldere alăturate** (obligatorie pentru testele E2E Cypress, deoarece `cypress.config.ts` importă `dotenv` și `@prisma/client` din `../backend/node_modules`):
+  ```text
+  proiect/
+  ├── backend/
+  └── frontend/
+  ```
+- Backend-ul instalat și configurat cu `backend/.env` valid (vezi `backend/README.md`).
 
-## React Compiler
+## Instalare și rulare
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
-
-## Expanding the ESLint configuration
-
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
-
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
-
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+```bash
+npm install
+npm run dev
 ```
 
-You can also install [eslint-plugin-react-x](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://github.com/Rel1cx/eslint-react/tree/main/packages/plugins/eslint-plugin-react-dom) for React-specific lint rules:
+Aplicația pornește implicit la `http://localhost:5173`.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+### Variabile de mediu (opțional)
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+Creează un fișier `.env` în rădăcina `frontend/` doar dacă backend-ul rulează pe alt URL decât cel implicit:
+
+```env
+VITE_API_BASE_URL=http://localhost:5000/api/v1
+```
+
+## Autentificare demo
+
+Autentificarea folosește adrese instituționale `@student.usv.ro` sau `@usv.ro` și parolă verificată prin `bcryptjs` pe backend. Pentru conturile din scripturile de seed demo (`prisma/seed_prod.sql`, `prisma/seed_simulation.sql`), parola implicită este `test123`.
+
+## Scripturi disponibile
+
+| Comandă | Descriere |
+| --- | --- |
+| `npm run dev` | Pornește serverul local Vite cu HMR (`http://localhost:5173`). |
+| `npm run build` | Verificare TypeScript (`tsc -b`) și build de producție în `dist/`. |
+| `npm run lint` | Rulează ESLint pe fișierele TypeScript/TSX. |
+| `npm run preview` | Previzualizează build-ul din `dist/`. |
+| `npm run cy:run` | Rulează headless toată suita E2E Cypress și generează raportul HTML. |
+| `npm run cy:open` | Deschide interfața interactivă Cypress. |
+| `npm run cy:chrome` | Deschide Cypress în Chrome (mod E2E). |
+| `npm run cy:run:chrome` | Rulează suita Cypress headed în Chrome. |
+
+## Teste E2E (Cypress)
+
+> **Important:** `scripts/run-cypress.mjs` **nu** pornește automat serverele. Înainte de a rula `npm run cy:run`, pornește separat backend-ul (`http://localhost:5000`) și frontend-ul (`http://localhost:5173`).
+
+După rulare, raportul HTML (`cypress-mochawesome-reporter`, cu grafice și screenshot-uri la eșec) este generat la:
+
+```text
+cypress/reports/html/index.html
 ```
